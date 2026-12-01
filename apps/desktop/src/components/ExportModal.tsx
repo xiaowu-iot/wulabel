@@ -246,7 +246,7 @@ export default function ExportModal({
                 value={ratios[i]}
                 addonBefore={[t("训练"), t("验证"), t("测试")][i]}
                 style={{ width: 150 }}
-                onChange={(v) => setRatios(balancePct(ratios, i, Number(v ?? 0)))}
+                onChange={(v) => v != null && setRatios(balancePct(ratios, i, Number(v)))}
               />
             ))}
             {note && <span style={{ color: "var(--warn)", fontSize: 12 }}>{note}</span>}

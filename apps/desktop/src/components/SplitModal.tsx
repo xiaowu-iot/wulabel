@@ -246,7 +246,7 @@ export default function SplitModal({
             value={pct[i]}
             addonBefore={[t("训练"), t("验证"), t("测试")][i]}
             style={{ width: 130 }}
-            onChange={(v) => onRatios(balancePct(pct, i, Number(v ?? 0)).map((x) => x / 100) as Pct)}
+            onChange={(v) => v != null && onRatios(balancePct(pct, i, Number(v)).map((x) => x / 100) as Pct)}
           />
         ))}
         {note && <span style={{ color: "var(--warn)", fontSize: 12 }}>{note}</span>}

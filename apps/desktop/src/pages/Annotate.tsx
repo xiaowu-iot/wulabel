@@ -2342,7 +2342,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
                 <div
                   key={h.labelId}
                   className={multi && tags.some((x) => x.labelId === h.labelId) ? "lbl on" : "lbl"}
-                  onClick={() => (multi ? addTag : commitTag)({ labelId: h.labelId, source: "model", score: h.score })}
+                  onClick={() => (multi ? addTag : commitTag)({ labelId: h.labelId, source: "manual", score: h.score })}
                 >
                   <span className="sw" style={{ background: colorOf(h.labelId) }} />
                   <span className="n">{nameOf(h.labelId)}</span>

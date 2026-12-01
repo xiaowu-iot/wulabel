@@ -129,6 +129,12 @@ pub fn save(p: &Project, image_id: i64, anns: &[Annotation]) -> AppResult<String
         validate(a, w, h)?;
     }
     let tx = conn.transaction()?;
+    // 原来的标注（类别、类型、坐标），用来判断这次是不是只删了几个预标注
+    let prev: Vec<(Option<i64>, String, String)> = {
+        let mut q = tx.prepare("SELECT label_id, type, data_json FROM annotations WHERE image_id = ?1")?;
+        let rows = q.query_map([image_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect::<Result<_, _>>()?
+    };
     tx.execute("DELETE FROM annotations WHERE image_id = ?1", [image_id])?;
     {
         let now = db::now();
@@ -142,7 +148,11 @@ pub fn save(p: &Project, image_id: i64, anns: &[Annotation]) -> AppResult<String
     }
     // 有人工标注：未标注 → 已标注；标注删光：已标注 → 未标注。已审核、已跳过不自动改。
     // 只有预标注（单张按 P 的结果）时和批量预标注一样仍算未标注，等人检查后按 Enter 确认
-    let human = anns.iter().any(|a| !matches!(a.source.as_str(), "model" | "text" | "ai"));
+    // 只删掉了几个预标注（剩下的都是原来就有的）也算人看过、改过
+    let pruned = !anns.is_empty()
+        && anns.len() < prev.len()
+        && anns.iter().all(|a| prev.iter().any(|(l, k, d)| *l == a.label_id && *k == a.kind && *d == a.data.to_string()));
+    let human = pruned || anns.iter().any(|a| !matches!(a.source.as_str(), "model" | "text" | "ai"));
     tx.execute(
         "UPDATE images SET status = CASE
             WHEN ?2 > 0 AND ?3 AND status = 'todo' THEN 'labeled'
@@ -637,6 +647,15 @@ mod tests {
         assert_eq!(confirm_prelabels(&p, &[1]).unwrap(), 1);
         assert!(unedited_prelabels(&p).unwrap().is_empty());
         assert_eq!(load(&p, 1).unwrap().annotations[0].source, "manual");
+        // 图 3 两个预标注框，删掉一个误报：算人改过，变成已标注；重新预测（框不一样）不算
+        let mut pred2 = bbox(a.id, 30.0, 30.0, 5.0, 5.0);
+        pred2.source = "model".into();
+        assert_eq!(save(&p, 3, &[pred.clone(), pred2.clone()]).unwrap(), "todo");
+        let mut pred3 = bbox(a.id, 2.0, 2.0, 6.0, 6.0);
+        pred3.source = "model".into();
+        assert_eq!(save(&p, 3, &[pred3]).unwrap(), "todo", "重新预测不算人改过");
+        assert_eq!(save(&p, 3, &[pred.clone(), pred2.clone()]).unwrap(), "todo");
+        assert_eq!(save(&p, 3, &[pred2]).unwrap(), "labeled", "删掉误报框算人改过");
         drop(p);
         let _ = fs::remove_dir_all(base);
     }

@@ -360,7 +360,7 @@ export default function AnnotCanvas(p: Props) {
     setView({ s, x: pos.x - mx * s, y: pos.y - my * s });
   };
 
-  // 画框工具下，选中的框（一般是刚画好的）也能直接拉边角、拖动微调；正在点关键点时不行
+  // 画框工具下，选中的框（一般是刚画好的）也挂上手柄，拉边角改大小；正在点关键点时不行
   const rectEdit = p.tool === "rect" && !p.placing;
 
   // 选中的「框」挂上调整手柄（多边形用顶点圆点编辑，不挂 Transformer）
@@ -423,8 +423,9 @@ export default function AnnotCanvas(p: Props) {
             {ordered.map((b) => {
               const c = p.colorOf(b.labelId);
               const sel = b.key === p.selected;
-              // 选择工具下所有框都能点选、拖动；画框工具下只有选中的那个能拖，按在别处照常画新框
-              const editable = (p.tool === "select" || (rectEdit && sel)) && !spaceHeld;
+              // 选择工具下所有框都能点选、拖动。画框工具下框本身不响应：在框里按下照常画新框（密集、套着的目标好画），
+              // 刚画好的框只能拉边角的手柄改大小
+              const editable = p.tool === "select" && !spaceHeld;
               return (
                 <Rect
                   key={b.key}
