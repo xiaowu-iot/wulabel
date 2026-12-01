@@ -72,6 +72,8 @@ const SOLO_FILTERS = [
   { label: t("已跳过"), value: "skipped" },
 ];
 const SOURCE_TEXT: Record<string, string> = { manual: t("手工"), model: t("模型"), sam: "SAM", ai: t("巡瞳"), text: t("文本"), interp: t("插值"), track: t("跟踪") };
+/** 预标注的来源（模型、文本提示、巡瞳 AI）：只有这些时图还算未标注，等人确认 */
+const isPreSrc = (s: string) => s === "model" || s === "text" || s === "ai";
 const HISTORY_MAX = 200;
 // 底部缩略图条高度（像素）
 const STRIP_H_DEFAULT = 86;
@@ -193,6 +195,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   const highlight = useApp((s) => s.highlight);
   const queue = useApp((s) => s.queue);
   const clearQueue = useApp((s) => s.clearQueue);
+  const annotateQueue = useApp((s) => s.annotateQueue);
   // 实时协作：浏览器里的成员（remote），或者发起人正在共享
   const team = useApp((s) => s.team);
   const remote = team.remote;
@@ -236,6 +239,8 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   const [idx, setIdx] = useState(0);
   /** 每张图的状态（缩略图状态点、跳到下一张未标注用）；拿不到时是空的 */
   const [statusMap, setStatusMap] = useState<Map<number, ImageStatus>>(() => new Map());
+  /** 有预标注还没确认的图（缩略图上的黄点）；协作成员拿不到，是空的 */
+  const [preSet, setPreSet] = useState<Set<number>>(() => new Set());
   /** 翻过最后一张时的提示（已标注、未标注张数） */
   const [endInfo, setEndInfo] = useState<{ done: number; todo: number; firstTodo: number } | null>(null);
   // 顶栏序号：点开输入序号跳转
@@ -300,6 +305,18 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
     (id: number, s: ImageStatus) => setStatusMap((mp) => (mp.has(id) && mp.get(id) !== s ? new Map(mp).set(id, s) : mp)),
     [],
   );
+  /** 本地记下某张图是不是「有预标注待确认」 */
+  const markPre = useCallback(
+    (id: number, on: boolean) =>
+      setPreSet((st) => {
+        if (st.has(id) === on) return st;
+        const n = new Set(st);
+        if (on) n.add(id);
+        else n.delete(id);
+        return n;
+      }),
+    [],
+  );
 
   const flush = useCallback(async () => {
     window.clearTimeout(timer.current);
@@ -308,14 +325,16 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
     dirty.current = false;
     setSaveState("saving");
     try {
-      const status = await api.saveAnnotations(m.id, [
+      const anns = [
         ...boxesRef.current.map(toAnn),
         ...polysRef.current.map(polyToAnn),
         ...posesRef.current.map(poseToAnn),
         ...tagsRef.current.map(tagToAnn),
         ...othersRef.current,
-      ]);
+      ];
+      const status = await api.saveAnnotations(m.id, anns);
       markStatus(m.id, status);
+      markPre(m.id, status === "todo" && anns.some((a) => isPreSrc(a.source)));
       if (metaRef.current?.id === m.id) {
         metaRef.current = { ...metaRef.current, status };
         setMeta(metaRef.current);
@@ -326,7 +345,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
       setSaveState("error");
       message.error(t("保存失败：{err}", { err: errText(e) }));
     }
-  }, [message, markStatus]);
+  }, [message, markStatus, markPre]);
 
   const schedule = useCallback(() => {
     dirty.current = true;
@@ -561,7 +580,10 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   const loadStatuses = useCallback(async () => {
     const st = await api.imageStatuses().catch(() => null);
     setStatusMap(new Map<number, ImageStatus>(st ?? []));
-  }, []);
+    // 有预标注还没确认的（协作成员那边不支持按这个筛，不显示）
+    const pre = remote ? [] : await api.listImageIds(null, -2).catch(() => [] as number[]);
+    setPreSet(new Set(pre));
+  }, [remote]);
 
   useEffect(() => {
     let alive = true;
@@ -573,6 +595,9 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
         // 指定的一批图：按给定顺序，去掉已经删除的
         const exist = new Set(await api.listImageIds(null));
         all = queue.ids.filter((id) => exist.has(id));
+      } else if (filter === "pre") {
+        // 有预标注还没确认的
+        all = await api.listImageIds(null, -2);
       } else {
         all = await api.listImageIds(filter === "all" || filter === "queue" ? null : filter);
       }
@@ -751,7 +776,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   const showEnd = async () => {
     await flush();
     // 只在「全部」「未标注」和指定的一批图里提示；已标注、已跳过等筛选翻到头就停
-    if (!(filter === "all" || filter === "todo" || filter === "queue")) return;
+    if (!(filter === "all" || filter === "todo" || filter === "pre" || filter === "queue")) return;
     let done = 0;
     let todo = 0;
     let firstTodo = -1;
@@ -790,7 +815,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   /** 标完一张后去哪：「全部」「未标注」或指定的一批图里，跳到后面第一张未标注的，没有就下一张。
    *  审核员审图时照旧下一张 */
   const nextIndex = () => {
-    if (ids && (!review || isAnnotator) && (filter === "all" || filter === "todo" || filter === "queue")) {
+    if (ids && (!review || isAnnotator) && (filter === "all" || filter === "todo" || filter === "pre" || filter === "queue")) {
       for (let j = idx + 1; j < ids.length; j++) if (statusMap.get(ids[j]) === "todo") return j;
     }
     return idx + 1;
@@ -822,6 +847,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
       metaRef.current = { ...m, status: real };
       setMeta(metaRef.current);
       markStatus(m.id, real);
+      if (real !== "todo") markPre(m.id, false);
       if (next) go(nextIndex());
       else refreshStats();
       return true;
@@ -1293,6 +1319,8 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
     const un = await listen<{ done: number; total: number }>("prelabel-progress", (e) => setBatch(e.payload));
     try {
       await flush();
+      // 记下跑之前就有预标注待确认的图，跑完一比就知道这次新标了哪些
+      const before = new Set(await api.listImageIds(null, -2).catch(() => [] as number[]));
       const r =
         aiSrc === "model"
           ? await api.prelabelAll(modelId as number, conf)
@@ -1303,18 +1331,40 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
       // 预标注只改还没有标注的图：当前图没标、也没有没保存的改动时才重新读，免得冲掉正在改的
       const empty = !boxesRef.current.length && !polysRef.current.length && !posesRef.current.length && !tagsRef.current.length;
       if (empty && !dirty.current) await reloadCurrent();
+      await loadStatuses();
       const v = { images: r.images, n: r.boxes };
-      message.success(
-        batchStop.current
-          ? t("已停止，预标注了 {n} 张", { n: r.images })
-          : isCls
-            ? t("已预标注 {images} 张图片，共 {n} 个类别", v)
-            : isSeg
-              ? t("已预标注 {images} 张图片，共 {n} 个轮廓", v)
-              : isPose
-                ? t("已预标注 {images} 张图片，共 {n} 个目标", v)
-                : t("已预标注 {images} 张图片，共 {n} 个框", v),
-      );
+      const summary = batchStop.current
+        ? t("已停止，预标注了 {n} 张", { n: r.images })
+        : isCls
+          ? t("已预标注 {images} 张图片，共 {n} 个类别", v)
+          : isSeg
+            ? t("已预标注 {images} 张图片，共 {n} 个轮廓", v)
+            : isPose
+              ? t("已预标注 {images} 张图片，共 {n} 个目标", v)
+              : t("已预标注 {images} 张图片，共 {n} 个框", v);
+      const after = r.images > 0 ? await api.listImageIds(null, -2).catch(() => [] as number[]) : [];
+      const fresh = after.filter((id) => !before.has(id));
+      const batchIds = fresh.length ? fresh : after;
+      if (!batchIds.length) {
+        message.success(summary);
+        return;
+      }
+      // 预标注的图还算未标注：问一句要不要现在就逐张看，只翻这一批
+      modal.confirm({
+        title: t("已预标注 {n} 张，现在逐张检查？", { n: batchIds.length }),
+        content: (
+          <>
+            <div>{summary}</div>
+            <div style={{ marginTop: 6 }}>{t("预标注的图还算未标注。逐张看一眼：不对的改掉或删掉，没问题按 Enter 通过，通过的才会用来训练。")}</div>
+          </>
+        ),
+        okText: t("逐张检查"),
+        cancelText: t("等会儿再说"),
+        onOk: () => {
+          annotateQueue(batchIds, t("这次预标注的图"));
+          setFilter("queue");
+        },
+      });
     } catch (e) {
       message.error(errText(e));
     } finally {
@@ -1638,12 +1688,13 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
 
   const stripStart = Math.max(0, idx - 12);
   const strip = (ids ?? []).slice(stripStart, stripStart + 25);
-  /** 缩略图上的状态点：未标注不显示；不用审核时已审核也算已标注（蓝） */
+  /** 缩略图上的状态点：未标注不显示，有预标注待确认的是黄点；不用审核时已审核也算已标注（蓝） */
   const dotClass = (id: number) => {
     const s = statusMap.get(id);
     if (s === "labeled" || (s === "reviewed" && !review)) return "dot labeled";
     if (s === "reviewed") return "dot reviewed";
     if (s === "skipped") return "dot skipped";
+    if (s === "todo" && preSet.has(id)) return "dot pre";
     return null;
   };
   /** 顶栏输入序号跳转 */
@@ -1681,7 +1732,14 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
     ...(isCls ? [] : [{ label: t("文本提示"), value: "text" }, ...(remote || !xuntongEnabled() ? [] : [{ label: t("巡瞳 AI"), value: "ai" }])]),
   ];
   const filterOpts = [
-    ...(review ? FILTERS : SOLO_FILTERS).map((f) => (f.value === "all" && isAnnotator ? { ...f, label: t("我的全部") } : f)),
+    ...(review ? FILTERS : SOLO_FILTERS).flatMap((f) =>
+      f.value === "all" && isAnnotator
+        ? [{ ...f, label: t("我的全部") }]
+        : // 「未标注」后面跟一个「预标注待确认」（协作成员那边筛不了，不显示）
+          f.value === "todo" && !remote
+          ? [f, { label: t("预标注待确认"), value: "pre" }]
+          : [f],
+    ),
     ...(collab ? [{ label: t("被打回"), value: "rejected" }] : []),
   ];
   const canPredict = aiSrc === "model" ? modelId != null : aiSrc === "ai" ? !!aiModel && !aiError : labels.length > 0;
@@ -1781,7 +1839,13 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
         <Button size="small" icon={<RightOutlined />} disabled={!ids || idx >= ids.length - 1} onClick={() => go(idx + 1)} />
         {meta && (() => {
           // 不用审核时：已审核的图显示成已标注；没有目标的显示「没有目标」
-          const st = review || meta.status !== "reviewed" || objects.length || tag ? statusTag(meta.status, review) : { text: t("没有目标"), color: undefined };
+          // 未标注但有预标注：还等着人确认
+          const pending = meta.status === "todo" && (objects.some((o) => isPreSrc(o.source)) || tags.some((x) => isPreSrc(x.source)));
+          const st = pending
+            ? { text: t("预标注待确认"), color: "gold" }
+            : review || meta.status !== "reviewed" || objects.length || tag
+              ? statusTag(meta.status, review)
+              : { text: t("没有目标"), color: undefined };
           return <Tag color={st.color}>{st.text}</Tag>;
         })()}
         <Segmented
@@ -2611,7 +2675,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
           return (
             <div key={id} className={id === imageId ? "t on" : "t"} style={{ height: stripH - 26 }} onClick={() => go(stripStart + i)}>
               <img src={thumbUrl(project.path, id)} alt="" draggable={false} />
-              {dot && <span className={dot} />}
+              {dot && <span className={dot} style={dot === "dot pre" ? { background: "var(--warn)" } : undefined} />}
             </div>
           );
         })}

@@ -118,7 +118,7 @@ pub fn load(p: &Project, image_id: i64) -> AppResult<ImageAnnotations> {
     Ok(ImageAnnotations { id: image_id, name, width, height, status, annotations })
 }
 
-/// 整图保存：替换这张图的全部标注，并按有无标注更新状态。返回新状态。
+/// 整图保存：替换这张图的全部标注，并按有无人工标注更新状态。返回新状态。
 pub fn save(p: &Project, image_id: i64, anns: &[Annotation]) -> AppResult<String> {
     let mut conn = p.conn.lock();
     let (w, h): (u32, u32) = conn
@@ -140,14 +140,16 @@ pub fn save(p: &Project, image_id: i64, anns: &[Annotation]) -> AppResult<String
             ins.execute(params![image_id, a.label_id, a.kind, a.data.to_string(), a.score, a.source, now])?;
         }
     }
-    // 有标注：未标注 → 已标注；标注删光：已标注 → 未标注。已审核、已跳过不自动改。
+    // 有人工标注：未标注 → 已标注；标注删光：已标注 → 未标注。已审核、已跳过不自动改。
+    // 只有预标注（单张按 P 的结果）时和批量预标注一样仍算未标注，等人检查后按 Enter 确认
+    let human = anns.iter().any(|a| !matches!(a.source.as_str(), "model" | "text" | "ai"));
     tx.execute(
         "UPDATE images SET status = CASE
-            WHEN ?2 > 0 AND status = 'todo' THEN 'labeled'
+            WHEN ?2 > 0 AND ?3 AND status = 'todo' THEN 'labeled'
             WHEN ?2 = 0 AND status = 'labeled' THEN 'todo'
             ELSE status END
          WHERE id = ?1",
-        params![image_id, anns.len() as i64],
+        params![image_id, anns.len() as i64, human],
     )?;
     let status: String = tx.query_row("SELECT status FROM images WHERE id = ?1", [image_id], |r| r.get(0))?;
     tx.commit()?;
@@ -622,9 +624,11 @@ mod tests {
         let a = add_label(&p, "安全帽", "#3d8bfd").unwrap();
         let mut pred = bbox(a.id, 1.0, 1.0, 5.0, 5.0);
         pred.source = "model".into();
-        // 图 1 直接确认了模型的框；图 2 有人工画的框
-        save(&p, 1, &[pred.clone()]).unwrap();
-        save(&p, 2, &[pred.clone(), bbox(a.id, 20.0, 20.0, 5.0, 5.0)]).unwrap();
+        // 图 1 只有模型的框（单张按 P）：还算未标注，按 Enter 确认后才是已标注；图 2 有人工画的框
+        assert_eq!(save(&p, 1, &[pred.clone()]).unwrap(), "todo");
+        assert_eq!(list_ids(&p, None, Some(-2), None).unwrap(), vec![1]);
+        set_status(&p, 1, "labeled").unwrap();
+        assert_eq!(save(&p, 2, &[pred.clone(), bbox(a.id, 20.0, 20.0, 5.0, 5.0)]).unwrap(), "labeled");
         assert_eq!(unedited_prelabels(&p).unwrap(), vec![1]);
         // 还没确认（未标注）的预标注不算
         set_status(&p, 1, "todo").unwrap();

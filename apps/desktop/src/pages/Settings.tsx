@@ -265,12 +265,41 @@ export default function Settings() {
       message.info(t("已取消安装"));
       return;
     }
+    const text = errText(e);
+    // 按报错里的关键词先说一句人话：磁盘满了、网络不好最常见
+    const disk = /no space|磁盘空间|os error (112|28)\b|ENOSPC/i.test(text);
+    const net =
+      !disk && /time[d ]?\s*out|超时|重试 ?\d+ ?次|没下下来|connection|connect|SSL|certificate|\b40[34]\b|network|dns/i.test(text);
     const m = modal.error({
       title: t("安装没有完成"),
       width: 640,
       content: (
         <div>
-          <pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{errText(e)}</pre>
+          {disk && (
+            <Alert type="warning" showIcon style={{ marginBottom: 10 }} message={t("磁盘空间不够，把安装位置换到空间大的盘")} />
+          )}
+          {net && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 10 }}
+              message={t("网络不太好，点「测速并推荐」换个下载源再装")}
+              action={
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<ThunderboltOutlined />}
+                  onClick={() => {
+                    m.destroy();
+                    runSpeedTest();
+                  }}
+                >
+                  {t("测速并推荐")}
+                </Button>
+              }
+            />
+          )}
+          <pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{text}</pre>
           <Button
             size="small"
             onClick={() => {

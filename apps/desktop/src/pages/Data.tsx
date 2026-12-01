@@ -128,8 +128,11 @@ export default function Data({ project }: { project: ProjectInfo }) {
   const [showCollab, setShowCollab] = useState(false);
   const [showConvert, setShowConvert] = useState(false);
   const [videoPaths, setVideoPaths] = useState<string[]>([]);
-  const [videoEvery, setVideoEvery] = useState(Number(prefs.get("videoEvery", "1")));
-  const [videoMax, setVideoMax] = useState(Number(prefs.get("videoMax", "0")));
+  // 默认每 2 秒一帧、每个视频最多 200 帧：同一个画面抽太多，标了也没多大用（用户改过的照旧）
+  const [videoEvery, setVideoEvery] = useState(Number(prefs.get("videoEvery", "2")));
+  const [videoMax, setVideoMax] = useState(Number(prefs.get("videoMax", "200")));
+  // 选中视频的时长（秒），算「预计约 N 张」；读不到（还没 ffmpeg）时是 null
+  const [videoSecs, setVideoSecs] = useState<(number | null)[] | null>(null);
   const [videoProgress, setVideoProgress] = useState<VideoProgress | null>(null);
   const [streamOpen, setStreamOpen] = useState(false);
   const [xtOpen, setXtOpen] = useState(false);
@@ -339,6 +342,37 @@ export default function Data({ project }: { project: ProjectInfo }) {
       // 批量识别的截图：用的是里面的原图，识别结果成了预标注
       const base = r.prelabeled ? base0 + t("（{n} 张批量识别截图已换成原图，识别结果作为预标注）", { n: r.prelabeled }) : base0;
       const text = r.stopped ? t("已停止，{text}，还有 {n} 张没导入", { text: base, n: r.stopped }) : base;
+      // HEIC、RAW 等不支持的照片被跳过了：说清楚是哪种、怎么办
+      const exts = r.unsupportedExts ?? [];
+      const skipNote = r.unsupported
+        ? exts.some((e) => e === "HEIC" || e === "HEIF")
+          ? t("跳过 {n} 张 HEIC 等格式（苹果手机格式），暂不支持。可以在手机「设置 → 相机 → 格式」里选「兼容性最佳」，或者先转成 JPG", { n: r.unsupported })
+          : t("跳过 {n} 张 {exts} 格式的图，暂不支持，先转成 JPG 再导入", { n: r.unsupported, exts: exts.join("、") })
+        : "";
+      if (r.failed.length === 0 && skipNote) {
+        const m = modal.info({
+          title: text,
+          width: 520,
+          content: (
+            <div>
+              {skipNote}
+              {r.added > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  <a
+                    onClick={() => {
+                      m.destroy();
+                      setAppPage("annotate");
+                    }}
+                  >
+                    {t("开始标注")}
+                  </a>
+                </div>
+              )}
+            </div>
+          ),
+        });
+        return;
+      }
       if (r.failed.length === 0) {
         // 导入了新图，顺手给个去标注的入口
         message.success({
@@ -362,6 +396,7 @@ export default function Data({ project }: { project: ProjectInfo }) {
         width: 640,
         content: (
           <div style={{ maxHeight: 300, overflow: "auto", fontSize: 12 }}>
+            {skipNote && <div style={{ fontSize: 14, marginBottom: 8 }}>{skipNote}</div>}
             {r.failed.map((f) => (
               <div key={f}>{f}</div>
             ))}
@@ -607,6 +642,29 @@ export default function Data({ project }: { project: ProjectInfo }) {
     if (!r) return;
     setVideoPaths(Array.isArray(r) ? r : [r]);
   };
+
+  // 打开抽帧弹窗时读一下视频时长（有 ffmpeg 才读得到，不会为这个去下载）
+  useEffect(() => {
+    setVideoSecs(null);
+    if (videoPaths.length === 0) return;
+    let alive = true;
+    api
+      .videoDurations(videoPaths)
+      .then((d) => alive && setVideoSecs(d))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [videoPaths]);
+
+  /** 预计抽出多少张：所有视频时长都知道时才算 */
+  const videoEstimate =
+    videoSecs && videoSecs.length > 0 && videoSecs.every((d) => d != null) && videoEvery > 0
+      ? videoSecs.reduce<number>((s, d) => {
+          const n = Math.ceil((d ?? 0) / videoEvery);
+          return s + (videoMax > 0 ? Math.min(n, videoMax) : n);
+        }, 0)
+      : null;
 
   const startExtract = async () => {
     if (videoPaths.length === 0 || importing.current) return;
@@ -1234,6 +1292,12 @@ export default function Data({ project }: { project: ProjectInfo }) {
           <InputNumber min={0} max={100000} step={50} value={videoMax} onChange={(v) => setVideoMax(v ?? 0)} />
           <span>{t("帧（0 = 不限）")}</span>
         </div>
+        {videoEstimate != null && (
+          <div style={{ marginTop: 10 }}>{t("预计约 {n} 张", { n: videoEstimate })}</div>
+        )}
+        <p className="dim" style={{ fontSize: 12, marginTop: 10, marginBottom: 0 }}>
+          {t("同一个画面抽太多，标了也没多大用。一般每 2 秒 1 帧就够，画面变化快再调小。")}
+        </p>
         <p className="dim" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>
           {t("首次使用会自动下载 ffmpeg（约 90MB），之后不再下载。抽出的帧会复制进项目，按内容自动去重。")}
         </p>

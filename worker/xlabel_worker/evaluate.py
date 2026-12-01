@@ -246,7 +246,7 @@ def run(cfg: dict) -> None:
             report["splits"] = _det_splits(root, classes, predict)
 
     if not report["splits"]:
-        raise RuntimeError(tr("没有验证集或测试集。请先在「数据」页划分出验证集，再评估"))
+        raise RuntimeError(tr("没有验证集或测试集，没法评估。到「训练」页点「查看和调整」分出验证集，再评估"))
     (out / "eval.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
     first = report["splits"].get("val") or next(iter(report["splits"].values()))
     if not QUIET:

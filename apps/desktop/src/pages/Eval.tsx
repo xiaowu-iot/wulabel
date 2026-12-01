@@ -3,10 +3,11 @@ import { Alert, App, Button, Empty, Progress, Segmented, Select, Space, Table, T
 import { FileTextOutlined, ReloadOutlined } from "@ant-design/icons";
 import { listen } from "@tauri-apps/api/event";
 import { save } from "@tauri-apps/plugin-dialog";
-import { api, ClassEval, errText, EvalProgress, isClsTask, ProjectInfo, RunDetail, RunInfo, SplitEval, thumbUrl } from "../api";
+import { api, ClassEval, errText, EvalProgress, isClsTask, Label, ProjectInfo, RunDetail, RunInfo, SplitEval, thumbUrl } from "../api";
 import { Mark, useApp } from "../store";
-import { bestRunOf, fmtTime, metricNames, rateMetric, runOption } from "./Train";
+import { bestRunOf, fmtTime, metricNames, noValRun, openSplitOnTrain, rateMetric, runOption } from "./Train";
 import { FpTestPanel, ThresholdPanel } from "../components/EvalTools";
+import { readyOf } from "../trainReady";
 import { t } from "../i18n";
 
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
@@ -23,6 +24,9 @@ export default function Eval({ project }: { project: ProjectInfo }) {
   const setPage = useApp((s) => s.setPage);
   const openRun = useApp((s) => s.openRun);
   const errBox = useRef<HTMLDivElement>(null);
+  const fpBox = useRef<HTMLDivElement>(null);
+  /** 类别和各自能参与训练的标注数（给「哪类标得太少」的建议用） */
+  const [labels, setLabels] = useState<Label[]>([]);
   const [runs, setRuns] = useState<RunInfo[]>([]);
   const [sel, setSel] = useState<number | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
@@ -42,6 +46,7 @@ export default function Eval({ project }: { project: ProjectInfo }) {
         useApp.getState().takeFocusRun();
       })
       .catch((e) => message.error(errText(e)));
+    api.listLabels().then(setLabels).catch(() => {});
   }, [message]);
 
   const loadDetail = useCallback(
@@ -179,6 +184,54 @@ export default function Eval({ project }: { project: ProjectInfo }) {
     epoch: detail?.eval?.bestEpoch ?? "—",
     n: ev?.images ?? 0,
   };
+  /** 去训练页打开「查看和调整」，分出验证集 */
+  const goSplit = () => {
+    openSplitOnTrain();
+    setPage("train");
+  };
+  // 这次训练没有验证集和测试集：训练完没法评估
+  const noSplit = noValRun(detail?.run) && !detail?.run.config?.images?.test;
+
+  // 结论条下面给 1~2 条具体建议，都从页面上已有的数据得出
+  const tips: { text: string; btn?: string; onClick?: () => void }[] = [];
+  if (ev) {
+    const ready = readyOf(project.task);
+    // 标得最少、不到最低线的类别（只看这次训练的类别）
+    const thin = labels
+      .filter((l) => (classes.length ? classes.includes(l.name) : true) && l.trainCount < ready.min)
+      .sort((a, b) => a.trainCount - b.trainCount)[0];
+    if (thin)
+      tips.push({
+        text:
+          thin.trainCount === 0
+            ? t("「{name}」还没标过，先多标这一类", { name: thin.name })
+            : isCls
+              ? t("「{name}」只有 {n} 张，先多标这一类", { name: thin.name, n: thin.trainCount })
+              : project.task === "pose"
+                ? t("「{name}」只有 {n} 个目标，先多标这一类", { name: thin.name, n: thin.trainCount })
+                : t("「{name}」只有 {n} 个框，先多标这一类", { name: thin.name, n: thin.trainCount }),
+        btn: t("去标注"),
+        onClick: () => setPage("annotate"),
+      });
+    if (ev.images < 10)
+      tips.push(
+        split === "val"
+          ? { text: t("评估用的图太少，结果不准，先多分一些验证集"), btn: t("去分验证集"), onClick: goSplit }
+          : { text: t("评估用的图太少，结果不准，先多分一些测试集"), btn: t("去调整划分"), onClick: goSplit },
+      );
+    // 检测类：召回率明显低于精确率是漏检多，反过来是误报多
+    if (!isCls && ev.recall < ev.precision - 0.15)
+      tips.push({
+        text: t("漏检多：看漏检的错例，检查有没有漏标，或者把阈值调低"),
+        ...(ev.errors.some((e) => e.missed > 0) ? { btn: t("看漏检的错例"), onClick: () => showErrors("missed") } : {}),
+      });
+    else if (!isCls && ev.precision < ev.recall - 0.15)
+      tips.push({
+        text: t("误报多：做下面的误报测试，加一些没有目标的图"),
+        btn: t("去做误报测试"),
+        onClick: () => fpBox.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      });
+  }
 
   return (
     <div className="page">
@@ -232,13 +285,24 @@ export default function Eval({ project }: { project: ProjectInfo }) {
       )}
       {!ev ? (
         <div className="card" style={{ padding: 48 }}>
-          <Empty
-            description={
-              detail?.run.engine === "external"
-                ? t("导入的外部模型还没有评估，点「用当前数据评估」算一下它在你数据上的表现")
-                : t("这次训练没有评估结果（可能是中途停止的），可以点「用当前数据评估」")
-            }
-          />
+          {noSplit ? (
+            <Empty description={t("这次训练没有验证集和测试集，没法评估")}>
+              <div className="dim" style={{ fontSize: 12, marginBottom: 10 }}>
+                {t("先分出一些验证集，再点右上角「用当前数据评估」，或者重新训练一次。")}
+              </div>
+              <Button type="primary" onClick={goSplit}>
+                {t("去分验证集")}
+              </Button>
+            </Empty>
+          ) : (
+            <Empty
+              description={
+                detail?.run.engine === "external"
+                  ? t("导入的外部模型还没有评估，点「用当前数据评估」算一下它在你数据上的表现")
+                  : t("这次训练没有评估结果（可能是中途停止的），可以点「用当前数据评估」")
+              }
+            />
+          )}
         </div>
       ) : (
         <>
@@ -250,9 +314,25 @@ export default function Eval({ project }: { project: ProjectInfo }) {
               message={
                 <span>
                   {t("结论：{rate}（{metric} {v}）", { rate: rate.word, metric: mn.m50, v: pctMain ? pct(ev.map50) : ev.map50.toFixed(3) })}
-                  {ev.images < 10 && ` · ${split === "val" ? t("验证集太少，指标波动大") : t("测试集太少，指标波动大")}`}
                   {worst && worst.ap50 != null && ` · ${t("最差的类别「{name}」（{metric} {v}）", { name: worst.name, metric: isCls ? "F1" : "AP50", v: worst.ap50.toFixed(3) })}`}
                 </span>
+              }
+              description={
+                tips.length > 0 ? (
+                  <div style={{ fontSize: 13 }}>
+                    {tips.slice(0, 2).map((s) => (
+                      <div key={s.text}>
+                        {t("建议：")}
+                        {s.text}
+                        {s.btn && (
+                          <Button type="link" size="small" style={{ padding: "0 6px", height: "auto" }} onClick={s.onClick}>
+                            {s.btn}
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : undefined
               }
               action={
                 <Space size={6} wrap>
@@ -473,7 +553,11 @@ export default function Eval({ project }: { project: ProjectInfo }) {
         </>
       )}
       {/* 换了模型要重新开始，别留着上一个模型的测试结果 */}
-      {detail && !isCls && <FpTestPanel key={detail.run.id} run={detail.run} defaultConf={ev?.thresholds?.best.conf ?? 0.5} />}
+      {detail && !isCls && (
+        <div ref={fpBox}>
+          <FpTestPanel key={detail.run.id} run={detail.run} defaultConf={ev?.thresholds?.best.conf ?? 0.5} />
+        </div>
+      )}
     </div>
   );
 }

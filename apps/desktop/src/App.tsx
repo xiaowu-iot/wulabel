@@ -21,7 +21,7 @@ import Home from "./pages/Home";
 import Data from "./pages/Data";
 import Annotate from "./pages/Annotate";
 import Review from "./pages/Review";
-import Train, { explainError, isPoor, metricNames, rateMetric } from "./pages/Train";
+import Train, { explainError, isPoor, metricNames, noValRun, rateMetric } from "./pages/Train";
 import Health from "./pages/Health";
 import Eval from "./pages/Eval";
 import Settings from "./pages/Settings";
@@ -241,7 +241,9 @@ export default function App() {
           <div>
             {best != null && (
               <div>
-                {t("最好 {metric} {v}（{rate}）", { metric: metricNames(task).m50, v: best.toFixed(3), rate: rateMetric(task, best).word })}
+                {noValRun(d?.run)
+                  ? t("训练集上 {metric} {v}（没有验证集，这个分数偏高，没法判断好坏）", { metric: metricNames(task).m50, v: best.toFixed(3) })
+                  : t("最好 {metric} {v}（{rate}）", { metric: metricNames(task).m50, v: best.toFixed(3), rate: rateMetric(task, best).word })}
               </div>
             )}
             {poor && <div className="dim">{t("效果不理想，先去训练页看看原因。")}</div>}

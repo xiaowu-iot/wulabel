@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { App, Button, Empty, Input, Modal, Space, Table, Tag, Tooltip } from "antd";
 import { DeleteOutlined, DiffOutlined, EditOutlined, ExportOutlined, RollbackOutlined } from "@ant-design/icons";
-import { api, errText, ProjectInfo, VersionDiff, VersionInfo } from "../api";
+import { api, errText, ProjectInfo, SplitSummary, VersionDiff, VersionInfo } from "../api";
 import { useApp } from "../store";
 import { t } from "../i18n";
 import ExportModal from "./ExportModal";
+import { savedRatios } from "./SplitModal";
 
 const fmtTime = (ts: number) => new Date(ts * 1000).toLocaleString();
 
@@ -20,17 +21,26 @@ export default function VersionsModal({ project, open, onClose }: { project: Pro
   const [exporting, setExporting] = useState<VersionInfo | null>(null);
   const [diff, setDiff] = useState<{ v: VersionInfo; d: VersionDiff } | null>(null);
   const [editing, setEditing] = useState<{ v: VersionInfo; name: string; note: string } | null>(null);
+  const [split, setSplit] = useState<SplitSummary | null>(null);
+  // 还没划分的图按训练页记下的比例分，和训练时一样（打开时重新读，训练页刚改过也能跟上）
+  const [ratios, setRatios] = useState(() => savedRatios(project.task));
+  // 和后台一样按合计折算成百分数（记下的比例加起来不一定正好是 1）
+  const rsum = ratios[0] + ratios[1] + ratios[2] || 1;
+  const pct = ratios.map((x) => Math.round((x / rsum) * 100));
+  const unset = split?.unset ?? 0;
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      setRatios(savedRatios(project.task));
+      api.splitSummary().then(setSplit).catch(() => {});
       setList(await api.listVersions());
     } catch (e) {
       message.error(errText(e));
     } finally {
       setLoading(false);
     }
-  }, [message]);
+  }, [message, project.task]);
 
   useEffect(() => {
     if (open) load();
@@ -39,7 +49,7 @@ export default function VersionsModal({ project, open, onClose }: { project: Pro
   const create = async () => {
     setCreating(true);
     try {
-      const v = await api.createVersion(name, note, [0.8, 0.2, 0]);
+      const v = await api.createVersion(name, note, ratios);
       setName("");
       setNote("");
       message.success(t("已保存版本「{name}」：{images} 张图、{anns} 个标注", { name: v.name, images: v.images, anns: v.annotations }));
@@ -126,12 +136,19 @@ export default function VersionsModal({ project, open, onClose }: { project: Pro
           {t("把当前已标注、已审核的图片和标注存成一个快照。之后可以用某个版本训练（方便对比不同数据的效果）、导出、和当前数据对比，或者恢复回去。")}
         </p>
         <Space.Compact style={{ width: "100%", marginBottom: 12 }}>
-          <Input style={{ width: 200 }} placeholder={t("版本名，如 v1、补充夜间图")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          <Input style={{ width: 200 }} placeholder={t("版本名，不填自动叫 v{n}", { n: list.length + 1 })} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
           <Input placeholder={t("备注（可选）：这一版改了什么")} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} onPressEnter={create} />
           <Button type="primary" loading={creating} onClick={create}>
             {t("保存当前数据为新版本")}
           </Button>
         </Space.Compact>
+        {unset > 0 && (
+          <div className="dim" style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>
+            {pct[2] > 0
+              ? t("还没划分的 {n} 张会按 训练 {train} / 验证 {val} / 测试 {test} 分好，和训练时一样（比例在「训练」页「查看和调整」里改）", { n: unset, train: pct[0], val: pct[1], test: pct[2] })
+              : t("还没划分的 {n} 张会按 训练 {train} / 验证 {val} 分好，和训练时一样（比例在「训练」页「查看和调整」里改）", { n: unset, train: pct[0], val: pct[1] })}
+          </div>
+        )}
         <Table<VersionInfo>
           size="small"
           rowKey="id"

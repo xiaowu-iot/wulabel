@@ -7,6 +7,7 @@ import { AnonymizeConfig, api, DatasetFormat, errText, ExportResult, isClsTask, 
 import { prefs, useReview } from "../store";
 import { t } from "../i18n";
 import AnonymizeOptions from "./AnonymizeOptions";
+import { balancePct, ratioNote, savedRatios } from "./SplitModal";
 
 /** 各任务能导出的格式 */
 const FORMATS: Record<Task, { value: DatasetFormat; name: string; desc: string }[]> = {
@@ -66,7 +67,10 @@ export default function ExportModal({
   });
   const [onlyReviewed, setOnlyReviewed] = useState(false);
   const review = useReview();
-  const [ratios, setRatios] = useState<[number, number, number]>([80, 20, 0]);
+  // 默认用训练页「查看和调整」里记下的比例，导出的划分和训练时一样
+  const pctOf = () => savedRatios(project.task).map((x) => Math.round(x * 100)) as [number, number, number];
+  const [ratios, setRatios] = useState<[number, number, number]>(pctOf);
+  const note = ratioNote(ratios);
   const [parent, setParent] = useState(prefs.get("exportParent", ""));
   const [name, setName] = useState("");
   const [summary, setSummary] = useState<SplitSummary | null>(null);
@@ -77,8 +81,10 @@ export default function ExportModal({
   const nameEdited = useRef(false);
 
   useEffect(() => {
-    if (visible) nameEdited.current = false;
-  }, [visible]);
+    if (!visible) return;
+    nameEdited.current = false;
+    setRatios(pctOf()); // 每次打开都重新读，训练页刚改过比例也能跟上
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!visible) return;
@@ -231,22 +237,19 @@ export default function ExportModal({
             )
           }
         >
-          <Space>
+          <Space wrap>
             {[0, 1, 2].map((i) => (
               <InputNumber
                 key={i}
                 min={i === 0 ? 1 : 0}
-                max={100}
+                max={i === 0 ? 100 : 99}
                 value={ratios[i]}
                 addonBefore={[t("训练"), t("验证"), t("测试")][i]}
                 style={{ width: 150 }}
-                onChange={(v) => {
-                  const next = [...ratios] as [number, number, number];
-                  next[i] = Number(v ?? 0);
-                  setRatios(next);
-                }}
+                onChange={(v) => setRatios(balancePct(ratios, i, Number(v ?? 0)))}
               />
             ))}
+            {note && <span style={{ color: "var(--warn)", fontSize: 12 }}>{note}</span>}
           </Space>
         </Form.Item>
         )}

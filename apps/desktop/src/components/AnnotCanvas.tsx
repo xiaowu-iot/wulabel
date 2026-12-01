@@ -260,9 +260,13 @@ export default function AnnotCanvas(p: Props) {
       return;
     }
     if (p.tool === "rect") {
+      // 按在选中框的调整手柄上：交给手柄去拉，不画新框
+      if (trRef.current && e.target.getParent() === trRef.current) return;
       const pt = pointer();
       const d = draftRef.current;
       if (!pt || !d) return;
+      // 在别处按下就是要画新框：先取消选中（框外点一下取消后，也能在刚画的大框里面再画小框）
+      if (p.selected) p.onSelect(null);
       const c = clampPt(pt);
       drawStart.current = c;
       d.setAttrs({ x: c.x, y: c.y, width: 0, height: 0, visible: true });
@@ -286,6 +290,10 @@ export default function AnnotCanvas(p: Props) {
         finishPoly();
         return;
       }
+      // 双击闭合：第一下已经落了点，第二下不再落（不然多出一个重合的点）；
+      // 点在上一个点上（手抖连点）也不重复落
+      if (evt.detail >= 2) return;
+      if (d.length >= 2 && Math.hypot(d[d.length - 2] - c.x, d[d.length - 1] - c.y) < 3 / view.s) return;
       setDraft([...d, c.x, c.y]);
       return;
     }
@@ -352,15 +360,23 @@ export default function AnnotCanvas(p: Props) {
     setView({ s, x: pos.x - mx * s, y: pos.y - my * s });
   };
 
+  // 画框工具下，选中的框（一般是刚画好的）也能直接拉边角、拖动微调；正在点关键点时不行
+  const rectEdit = p.tool === "rect" && !p.placing;
+
   // 选中的「框」挂上调整手柄（多边形用顶点圆点编辑，不挂 Transformer）
   useEffect(() => {
     const tr = trRef.current;
     if (!tr) return;
     const isBox = p.selected != null && p.boxes.some((b) => b.key === p.selected);
-    const node = isBox && p.tool === "select" ? stageRef.current?.findOne(`#${p.selected}`) : null;
+    const node = isBox && (p.tool === "select" || rectEdit) ? stageRef.current?.findOne(`#${p.selected}`) : null;
     tr.nodes(node ? [node] : []);
     tr.getLayer()?.batchDraw();
-  }, [p.selected, p.tool, p.boxes]);
+    // 选中变了：框上留下的「移动」光标还原
+    if (!node) {
+      const ct = stageRef.current?.container();
+      if (ct) ct.style.cursor = "";
+    }
+  }, [p.selected, p.tool, p.boxes, rectEdit]);
 
   useEffect(() => {
     if (p.tool !== "rect" && !p.placing) onMouseLeave();
@@ -407,7 +423,8 @@ export default function AnnotCanvas(p: Props) {
             {ordered.map((b) => {
               const c = p.colorOf(b.labelId);
               const sel = b.key === p.selected;
-              const editable = p.tool === "select" && !spaceHeld;
+              // 选择工具下所有框都能点选、拖动；画框工具下只有选中的那个能拖，按在别处照常画新框
+              const editable = (p.tool === "select" || (rectEdit && sel)) && !spaceHeld;
               return (
                 <Rect
                   key={b.key}
@@ -427,6 +444,15 @@ export default function AnnotCanvas(p: Props) {
                     if (e.evt.button !== 0) return;
                     e.cancelBubble = true;
                     p.onSelect(b.key);
+                  }}
+                  onMouseEnter={(e) => {
+                    // 画框工具下鼠标移到选中框上显示「移动」，免得以为还在画框
+                    const ct = p.tool === "rect" ? e.target.getStage()?.container() : null;
+                    if (ct) ct.style.cursor = "move";
+                  }}
+                  onMouseLeave={(e) => {
+                    const ct = p.tool === "rect" ? e.target.getStage()?.container() : null;
+                    if (ct) ct.style.cursor = "";
                   }}
                   onDragMove={(e) => {
                     const n = e.target;

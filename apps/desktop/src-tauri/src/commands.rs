@@ -110,20 +110,28 @@ pub async fn import_images(
     let project = state.current()?;
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     images::STOP_IMPORT.store(false, std::sync::atomic::Ordering::Relaxed);
-    tauri::async_runtime::spawn_blocking(move || {
-        let files = images::collect(&paths);
+    tauri::async_runtime::spawn_blocking(move || -> AppResult<ImportResult> {
+        // HEIC、RAW 等不支持的照片不导入，但数出来在结果里说明白
+        let (files, skipped) = images::collect_with_skipped(&paths);
+        let exts = images::skipped_exts(&skipped);
         if files.is_empty() {
+            if !skipped.is_empty() {
+                return Err(msg(t!("没有能导入的图片。{hint}", hint = images::unsupported_hint(skipped.len(), &exts))));
+            }
             return Err(msg(t!("没有找到图片（支持 jpg、png、bmp、webp、tif）")));
         }
         let last = std::sync::atomic::AtomicUsize::new(0);
-        crate::shotfile::import(&project, &files, copy, &|done, total| {
+        let mut r = crate::shotfile::import(&project, &files, copy, &|done, total| {
             // 每 1% 或最后一张推一次进度，避免事件太多
             let step = (total / 100).max(1);
             if done == total || done >= last.load(std::sync::atomic::Ordering::Relaxed) + step {
                 last.store(done, std::sync::atomic::Ordering::Relaxed);
                 let _ = app.emit("import-progress", ImportProgress { done, total });
             }
-        })
+        })?;
+        r.unsupported = skipped.len();
+        r.unsupported_exts = exts;
+        Ok(r)
     })
     .await
     .map_err(|e| msg(t!("导入任务异常：{e}", e = e)))?
@@ -196,6 +204,20 @@ pub async fn probe_stream(app: AppHandle, url: String) -> AppResult<video::Strea
     })
     .await
     .map_err(|e| msg(t!("探测任务异常：{e}", e = e)))?
+}
+
+/// 视频抽帧弹窗算「预计约 N 张」用：读每个视频的时长（秒）。还没下载 ffmpeg 时不下载，全返回空
+#[tauri::command]
+pub async fn video_durations(app: AppHandle, paths: Vec<String>) -> AppResult<Vec<Option<f64>>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let ffmpeg = app.state::<Runtime>().find_ffmpeg();
+        paths
+            .iter()
+            .map(|p| ffmpeg.as_ref().and_then(|f| video::duration(f, Path::new(p))))
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|e| msg(t!("探测任务异常：{e}", e = e)))
 }
 
 /// 从视频流抽帧：直播用最多帧数 / 最长时长做上限，回放读到结尾；dedup 跳过相似帧

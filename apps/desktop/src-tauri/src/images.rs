@@ -16,6 +16,8 @@ use crate::project::{Project, IMAGES_DIR};
 use crate::t;
 
 pub const IMAGE_EXTS: [&str; 7] = ["jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff"];
+/// 常见但还不支持的照片格式（苹果手机 HEIC、相机 RAW、动图）：找图时跳过，但要数出来告诉用户
+pub const UNSUPPORTED_PHOTO_EXTS: [&str; 11] = ["heic", "heif", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "gif"];
 const THUMB_SIZE: u32 = 256;
 
 #[derive(Debug, Clone, Serialize)]
@@ -28,6 +30,10 @@ pub struct ImportResult {
     pub stopped: usize,
     /// 批量识别的截图：用里面的原图入库、识别结果写成预标注的张数
     pub prelabeled: usize,
+    /// 找图时跳过的 HEIC、RAW 等不支持格式的张数（数据页导入时才数）
+    pub unsupported: usize,
+    /// 跳过的是哪些格式（大写扩展名，如 HEIC）
+    pub unsupported_exts: Vec<String>,
 }
 
 /// 数据页「停止导入」：置位后还没处理的图不再导入，已处理的照常入库
@@ -73,23 +79,66 @@ pub fn skip_sub_dir(e: &walkdir::DirEntry) -> bool {
     e.depth() > 0 && e.file_type().is_dir() && (is_hidden_dir(e.path()) || is_project_dir(e.path()))
 }
 
+/// HEIC、RAW 这类常见但不支持的照片
+pub fn is_unsupported_photo(p: &Path) -> bool {
+    p.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| UNSUPPORTED_PHOTO_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
 /// 展开用户选的文件和文件夹（文件夹递归查找图片；下面的隐藏文件夹和别的项目整个跳过）
 pub fn collect(paths: &[PathBuf]) -> Vec<PathBuf> {
+    collect_with_skipped(paths).0
+}
+
+/// 和 collect 一样，另外把跳过的 HEIC、RAW 等不支持的照片也列出来（导入结果里告诉用户）
+pub fn collect_with_skipped(paths: &[PathBuf]) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let mut out = Vec::new();
+    let mut skipped = Vec::new();
+    let mut take = |p: PathBuf| {
+        if is_image(&p) {
+            out.push(p);
+        } else if is_unsupported_photo(&p) {
+            skipped.push(p);
+        }
+    };
     for p in paths {
         if p.is_dir() {
             for e in walkdir::WalkDir::new(p).follow_links(true).into_iter().filter_entry(|e| !skip_sub_dir(e)).flatten() {
-                if e.file_type().is_file() && is_image(e.path()) {
-                    out.push(e.into_path());
+                if e.file_type().is_file() {
+                    take(e.into_path());
                 }
             }
-        } else if p.is_file() && is_image(p) {
-            out.push(p.clone());
+        } else if p.is_file() {
+            take(p.clone());
         }
     }
     out.sort();
     out.dedup();
-    out
+    skipped.sort();
+    skipped.dedup();
+    (out, skipped)
+}
+
+/// 跳过的不支持照片是哪些格式：大写扩展名，去重排好（如 ["DNG", "HEIC"]）
+pub fn skipped_exts(skipped: &[PathBuf]) -> Vec<String> {
+    let mut v: Vec<String> = skipped
+        .iter()
+        .filter_map(|p| p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_uppercase()))
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// 一张能导入的图都没有、只有 HEIC 等不支持的格式时的提示
+pub fn unsupported_hint(n: usize, exts: &[String]) -> String {
+    if exts.iter().any(|e| e == "HEIC" || e == "HEIF") {
+        t!("跳过 {n} 张 HEIC 等格式（苹果手机格式），暂不支持。可以在手机「设置 → 相机 → 格式」里选「兼容性最佳」，或者先转成 JPG", n = n)
+    } else {
+        t!("跳过 {n} 张 {exts} 格式的图，暂不支持，先转成 JPG 再导入", n = n, exts = exts.join("、"))
+    }
 }
 
 /// 解码图片并按 EXIF 方向摆正，宽高以摆正后的为准
@@ -300,7 +349,7 @@ fn import_inner(
         batch,
         now: db::now(),
         seen: HashMap::new(),
-        result: ImportResult { added: 0, duplicated: 0, failed: Vec::new(), stopped: 0, prelabeled: 0 },
+        result: ImportResult { added: 0, duplicated: 0, failed: Vec::new(), stopped: 0, prelabeled: 0, unsupported: 0, unsupported_exts: Vec::new() },
         map: HashMap::new(),
     };
     let mut base = total;
@@ -729,6 +778,30 @@ mod tests {
         assert_eq!(fs::read(out.join("a.png")).unwrap(), b"old");
         assert!(out.join("a_1.png").exists() && out.join("b.png").exists());
         drop(project);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn collect_counts_unsupported_photos() {
+        let base = temp_dir("unsupported");
+        let src = base.join("src");
+        fs::create_dir_all(src.join("sub")).unwrap();
+        fs::create_dir_all(src.join(".cache")).unwrap();
+        make_image(&src.join("a.jpg"), 20, 20, 10);
+        fs::write(src.join("IMG_0001.HEIC"), b"heic").unwrap();
+        fs::write(src.join("sub/IMG_0002.heic"), b"heic").unwrap();
+        fs::write(src.join("sub/raw.DNG"), b"raw").unwrap();
+        fs::write(src.join("readme.txt"), b"skip").unwrap();
+        fs::write(src.join(".cache/x.heic"), b"heic").unwrap(); // 隐藏文件夹照样整个跳过，不算
+        let (files, skipped) = collect_with_skipped(&[src.clone()]);
+        assert_eq!(files, vec![src.join("a.jpg")]);
+        assert_eq!(skipped.len(), 3, "txt 不算，隐藏文件夹里的不算");
+        assert_eq!(skipped_exts(&skipped), vec!["DNG".to_string(), "HEIC".to_string()]);
+        // 直接选的单个文件也数
+        let (files, skipped) = collect_with_skipped(&[src.join("IMG_0001.HEIC")]);
+        assert!(files.is_empty());
+        assert_eq!(skipped.len(), 1);
+        assert_eq!(collect(&[src.clone()]).len(), 1, "collect 结果不变");
         let _ = fs::remove_dir_all(base);
     }
 

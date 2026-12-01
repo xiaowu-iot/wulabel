@@ -309,7 +309,7 @@ def run_once(cfg: dict) -> None:
     train_ds = task.dataset("train", True)
     val_split = "val" if task.has_split("val") else "train"
     if val_split == "train":
-        log(tr("没有验证集，用训练集评估（指标会偏高）。建议划分出 10%~20% 作为验证集。"))
+        log(tr("没有验证集，用训练集算分数（分数偏高，说明不了模型好坏）。可以在「训练」页点「查看和调整」分出 10%~20% 作为验证集。"))
     val_ds = task.dataset(val_split, False)
     log(tr("训练集 {train} 张，验证集 {val} 张，类别 {classes} 个", train=len(train_ds), val=len(val_ds), classes=len(classes)))
     if len(train_ds) == 0:

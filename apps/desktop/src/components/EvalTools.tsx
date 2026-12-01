@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { App, Button, Empty, Input, InputNumber, Progress, Slider, Space, Table, Tag } from "antd";
+import { App, Button, Checkbox, Empty, Input, InputNumber, Progress, Slider, Space, Table, Tag } from "antd";
 import { FolderOpenOutlined } from "@ant-design/icons";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { api, errText, FpSummary, RunInfo, Thresholds } from "../api";
+import { api, errText, FpSummary, lastImportIds, RunInfo, Thresholds } from "../api";
 import { prefs, useApp } from "../store";
 import LineChart from "./LineChart";
 import { t } from "../i18n";
@@ -116,7 +116,7 @@ interface AlarmEv {
 
 /** 误报测试：拿一段「不该报警」的视频跑模型，看会误报多少次，误报帧可以直接加回数据集当负样本 */
 export function FpTestPanel({ run, defaultConf }: { run: RunInfo; defaultConf: number }) {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const refreshStats = useApp((s) => s.refreshStats);
   const [source, setSource] = useState(prefs.get("fpSource", ""));
   const [conf, setConf] = useState(defaultConf);
@@ -127,6 +127,12 @@ export function FpTestPanel({ run, defaultConf }: { run: RunInfo; defaultConf: n
   const [prog, setProg] = useState<{ seconds: number; total: number; alarms: number } | null>(null);
   const [alarms, setAlarms] = useState<AlarmEv[]>([]);
   const [summary, setSummary] = useState<FpSummary | null>(null);
+  const annotateQueue = useApp((s) => s.annotateQueue);
+  /** 取消勾选的误报帧（按截图路径记；默认全选，真的有目标的点一下取消） */
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [adding, setAdding] = useState(false);
+  /** 刚加进数据集的那批：张数和图片 id（去标注这批） */
+  const [added, setAdded] = useState<{ n: number; ids: number[] } | null>(null);
 
   useEffect(() => setConf(defaultConf), [defaultConf]);
 
@@ -142,6 +148,8 @@ export function FpTestPanel({ run, defaultConf }: { run: RunInfo; defaultConf: n
     setAlarms([]);
     setSummary(null);
     setProg(null);
+    setOff(new Set());
+    setAdded(null);
     const un = await listen<{ type: string } & Record<string, unknown>>("fptest", (e) => {
       const v = e.payload;
       if (v.type === "progress") setProg({ seconds: Number(v.seconds), total: Number(v.total), alarms: Number(v.alarms) });
@@ -168,23 +176,31 @@ export function FpTestPanel({ run, defaultConf }: { run: RunInfo; defaultConf: n
     }
   };
 
-  const addNegatives = () => {
-    const paths = alarms.map((a) => a.path).filter(Boolean);
-    modal.confirm({
-      title: t("把 {n} 张误报帧加进数据集？", { n: paths.length }),
-      content: t("会作为「没有目标」的负样本加入，下次训练时模型会学着不在这类画面上报警。如果其中有真的目标，加入后到标注页补上标注。"),
-      okText: t("加入"),
-      cancelText: t("取消"),
-      onOk: async () => {
-        try {
-          const n = await api.importNegatives(paths);
-          message.success(t("已加入 {n} 张负样本", { n }));
-          await refreshStats();
-        } catch (e) {
-          message.error(errText(e));
-        }
-      },
-    });
+  /** 勾选着的误报帧 */
+  const pickedPaths = alarms.map((a) => a.path).filter((p) => p && !off.has(p));
+  const toggle = (path: string) => {
+    if (running || !path) return;
+    const n = new Set(off);
+    if (n.has(path)) n.delete(path);
+    else n.add(path);
+    setOff(n);
+  };
+
+  const addNegatives = async () => {
+    if (!pickedPaths.length) return;
+    setAdding(true);
+    setAdded(null);
+    try {
+      const n = await api.importNegatives(pickedPaths);
+      await refreshStats();
+      // 加进来的是新的一批，取这批的 id 好直接去标注页看
+      setAdded({ n, ids: n > 0 ? await lastImportIds().catch(() => []) : [] });
+      message.success(t("已加入 {n} 张负样本", { n }));
+    } catch (e) {
+      message.error(errText(e));
+    } finally {
+      setAdding(false);
+    }
   };
 
   return (
@@ -250,15 +266,34 @@ export function FpTestPanel({ run, defaultConf }: { run: RunInfo; defaultConf: n
               {(summary?.alarms ?? prog?.alarms ?? 0) > MAX_ALARMS && ` · ${t("只保留最近 {n} 张报警截图", { n: MAX_ALARMS })}`}
             </span>
             {!running && (
-              <Button size="small" onClick={addNegatives} disabled={!alarms.some((a) => a.path)}>
-                {t("把这些帧加进数据集当负样本")}
-              </Button>
+              <Space size={6} wrap>
+                {added && <span className="dim" style={{ fontSize: 12 }}>{t("已加入 {n} 张负样本", { n: added.n })}</span>}
+                {added && added.ids.length > 0 && (
+                  <Button size="small" onClick={() => annotateQueue(added.ids, t("误报测试加入的负样本"))}>
+                    {t("去标注这批")}
+                  </Button>
+                )}
+                <Button size="small" type="primary" loading={adding} onClick={addNegatives} disabled={pickedPaths.length === 0 || added != null}>
+                  {t("把选中的 {n} 张加为负样本", { n: pickedPaths.length })}
+                </Button>
+              </Space>
             )}
           </div>
+          {!running && (
+            <div className="dim" style={{ fontSize: 12, marginBottom: 6 }}>
+              {t("选中的会作为「没有目标」的负样本加进数据集，下次训练时模型会学着不在这类画面上报警。画面里真的有目标的，点一下取消勾选。")}
+            </div>
+          )}
           <div className="thumbs">
             {alarms.map((a, i) => (
-              <div key={i} className="thumb" title={t("{s} 秒：{labels}", { s: a.t, labels: a.labels.join(t("、")) })}>
-                <img src={`data:image/jpeg;base64,${a.preview}`} alt="" draggable={false} />
+              <div
+                key={i}
+                className={`thumb${!running && a.path && !off.has(a.path) ? " chosen" : ""}`}
+                title={t("{s} 秒：{labels}", { s: a.t, labels: a.labels.join(t("、")) })}
+                onClick={() => toggle(a.path)}
+              >
+                <img src={`data:image/jpeg;base64,${a.preview}`} alt="" draggable={false} style={{ opacity: !running && off.has(a.path) ? 0.5 : 1 }} />
+                {!running && a.path && <Checkbox className="pick" checked={!off.has(a.path)} />}
                 <span className="nm">
                   {Math.floor(a.t / 60)}:{String(Math.floor(a.t % 60)).padStart(2, "0")} {a.labels.join(t("、"))}
                 </span>

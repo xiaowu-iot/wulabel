@@ -90,6 +90,10 @@ export interface ImportResult {
   stopped?: number;
   /** 批量识别的截图：用里面的原图入库、识别结果写成预标注的张数 */
   prelabeled?: number;
+  /** 找图时跳过的 HEIC、RAW 等不支持格式的张数 */
+  unsupported?: number;
+  /** 跳过的是哪些格式（大写扩展名，如 HEIC） */
+  unsupportedExts?: string[];
 }
 
 /** 转成多标签分类项目的结果 */
@@ -802,6 +806,8 @@ export const api = {
   extractVideo: (paths: string[], every: number, maxFrames: number) =>
     invoke<ExtractResult>("extract_video", { paths, every, maxFrames }),
   probeStream: (url: string) => invoke<StreamInfo>("probe_stream", { url }),
+  /** 每个视频的时长（秒），还没有 ffmpeg 时全是 null（不会去下载） */
+  videoDurations: (paths: string[]) => invoke<(number | null)[]>("video_durations", { paths }),
   extractStream: (url: string, every: number, maxFrames: number, maxMinutes: number, dedup: boolean) =>
     invoke<ExtractResult>("extract_stream", { url, every, maxFrames, maxMinutes, dedup }),
   stopExtract: () => invoke<void>("stop_extract"),

@@ -1,12 +1,53 @@
 import { useCallback, useEffect, useState } from "react";
 import { App, Button, Empty, InputNumber, Modal, Pagination, Segmented, Space, Tag } from "antd";
-import { api, errText, ImageItem, ProjectInfo, SplitSummary, thumbUrl } from "../api";
-import { useApp } from "../store";
+import { api, errText, ImageItem, ProjectInfo, SplitSummary, Task, thumbUrl } from "../api";
+import { prefs, useApp } from "../store";
 import { statusTag } from "../status";
 import { t } from "../i18n";
 
 type SplitKey = "train" | "val" | "test" | "unset";
 const PAGE = 60;
+type Pct = [number, number, number];
+
+/** 训练页记下的划分比例（小数）：导出、保存版本时也用这一份，和训练时分得一样。没记过就是 80 / 20 / 0 */
+export function savedRatios(task: Task): Pct {
+  const raw = prefs.get(`trainConfig.${task}`, task === "detect" ? prefs.get("trainConfig", "") : "");
+  try {
+    const r: unknown = raw ? (JSON.parse(raw) as { ratios?: unknown }).ratios : null;
+    if (Array.isArray(r) && r.length === 3 && r.every((x) => typeof x === "number" && x >= 0) && r[0] > 0) return [r[0], r[1], r[2]];
+  } catch {
+    /* 忽略 */
+  }
+  return [0.8, 0.2, 0];
+}
+
+/** 改了一个比例后把别的补齐，三个加起来正好 100（百分数）：
+ *  改验证或测试 → 训练 = 100 − 另外两个；改训练 → 测试不动、剩下的都给验证（测试放不下时先保验证）。
+ *  输入框边打字边触发，这样一个个数字打进去中间状态也不会把测试集弄丢 */
+export function balancePct(pct: Pct, i: number, v: number): Pct {
+  const n = [...pct] as Pct;
+  if (i === 0) {
+    n[0] = Math.min(100, Math.max(1, Math.round(v)));
+    const rest = 100 - n[0];
+    if (n[2] > rest) n[2] = Math.max(0, rest - n[1]);
+    n[1] = rest - n[2];
+  } else {
+    const o = i === 1 ? 2 : 1;
+    n[i] = Math.min(99, Math.max(0, Math.round(v)));
+    n[o] = Math.min(n[o], 99 - n[i]);
+    n[0] = 100 - n[1] - n[2];
+  }
+  return n;
+}
+
+/** 三个比例（百分数）加起来不是 100 时说清楚实际怎么分（和后台 check_ratios 一样按比例折算） */
+export function ratioNote(pct: Pct): string | null {
+  const sum = pct[0] + pct[1] + pct[2];
+  if (!(pct[0] > 0)) return t("训练比例要大于 0");
+  if (Math.abs(sum - 100) < 0.5) return null;
+  const [a, b, c] = pct.map((x) => Math.round((x / sum) * 100));
+  return t("合计 {sum}%，会按 {a} / {b} / {c} 分配", { sum: Math.round(sum), a, b, c });
+}
 
 /** 训练页「查看和调整」：看每张已标注的图在训练集、验证集还是测试集，手动移动，或按比例重新分配 */
 export default function SplitModal({
@@ -37,7 +78,8 @@ export default function SplitModal({
   const [sum, setSum] = useState<SplitSummary | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
-  const pct = ratios.map((r) => Math.round(r * 100)) as [number, number, number];
+  const pct = ratios.map((r) => Math.round(r * 100)) as Pct;
+  const note = ratioNote(pct);
 
   const load = useCallback(async () => {
     const [pg, s] = await Promise.all([api.listSplitImages(tab, (page - 1) * PAGE, PAGE), api.splitSummary()]);
@@ -200,17 +242,14 @@ export default function SplitModal({
             key={i}
             size="small"
             min={i === 0 ? 1 : 0}
-            max={100}
+            max={i === 0 ? 100 : 99}
             value={pct[i]}
             addonBefore={[t("训练"), t("验证"), t("测试")][i]}
             style={{ width: 130 }}
-            onChange={(v) => {
-              const next = [...pct];
-              next[i] = Number(v ?? 0);
-              onRatios(next.map((x) => x / 100) as [number, number, number]);
-            }}
+            onChange={(v) => onRatios(balancePct(pct, i, Number(v ?? 0)).map((x) => x / 100) as Pct)}
           />
         ))}
+        {note && <span style={{ color: "var(--warn)", fontSize: 12 }}>{note}</span>}
         {(sum?.unset ?? 0) > 0 && (
           <Button size="small" loading={busy} onClick={() => assign(false)}>
             {t("现在分配未划分的 {n} 张", { n: sum?.unset ?? 0 })}

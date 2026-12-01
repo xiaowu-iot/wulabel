@@ -9,7 +9,7 @@ import {
 } from "@ant-design/icons";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, EnvStatus, errText, ImportProgress, isClsTask, Label, ProjectInfo, RunDetail, RunInfo, RunStatus, SplitSummary, Task, TrainConfig, VersionInfo } from "../api";
+import { api, EnvStatus, errText, ImportProgress, isClsTask, Label, OPEN_FEEDBACK_EVENT, ProjectInfo, RunDetail, RunInfo, RunStatus, SplitSummary, Task, TrainConfig, VersionInfo } from "../api";
 import { prefs, useApp, useReview } from "../store";
 import { t } from "../i18n";
 import LineChart from "../components/LineChart";
@@ -116,7 +116,10 @@ export const isPoor = (task: Task, v: number | null | undefined) => v == null ||
 /** 默认用哪个模型：训练完成、主指标最高的（一样高取新的）；都没有指标时用最新的。训练中的不算 */
 export const bestRunOf = (runs: RunInfo[]) => {
   const ready = runs.filter((r) => r.status !== "running");
-  const done = ready.filter((r) => r.status === "done" && r.bestMap50 != null);
+  const scored = ready.filter((r) => r.status === "done" && r.bestMap50 != null);
+  // 没有验证集的训练分数是在训练集上算的、偏高，有别的可选时不选它
+  const withVal = scored.filter((r) => !noValRun(r));
+  const done = withVal.length ? withVal : scored;
   return done.length ? done.reduce((a, b) => ((b.bestMap50 ?? 0) > (a.bestMap50 ?? 0) ? b : a)) : ready[0] ?? null;
 };
 
@@ -165,6 +168,15 @@ export const RUN_STATUS: Record<RunStatus, { text: string; color: string }> = {
   stopped: { text: t("已停止"), color: "warning" },
   failed: { text: t("失败"), color: "error" },
   interrupted: { text: t("已中断"), color: "default" },
+};
+
+/** 这次训练没有验证集（指标是在训练集上算的，偏高）。老记录、外部模型没记张数，当成有 */
+export const noValRun = (r: RunInfo | null | undefined) => (r?.config?.images?.val ?? -1) === 0;
+
+/** 别的页面（比如评估页）要去训练页并打开「查看和调整」划分对话框：先调这个，再切到训练页 */
+let splitPending = false;
+export const openSplitOnTrain = () => {
+  splitPending = true;
 };
 
 export const fmtTime = (ts: number) => new Date(ts * 1000).toLocaleString();
@@ -278,6 +290,13 @@ export default function Train({ project }: { project: ProjectInfo }) {
     setSel(focusRunId);
     takeFocusRun();
   }, [focusRunId, takeFocusRun]);
+
+  // 从评估页点「去分验证集」过来：直接打开划分对话框
+  useEffect(() => {
+    if (!splitPending) return;
+    splitPending = false;
+    setSplitOpen(true);
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -495,10 +514,15 @@ export default function Train({ project }: { project: ProjectInfo }) {
   const totalSteps = stepsPerEpoch * cfg.epochs;
   const fewData = trainN > 0 && (trainN < 20 || totalSteps < 300);
   const fewVal = trainN > 0 && valN <= 2;
+  const valText =
+    valN === 0
+      ? t("没有验证集，分数只能用训练集算，会偏高、说明不了模型好坏。") + (useVersion ? "" : t("点上面「查看和调整」分出一些验证集。"))
+      : t("验证集只有 {n} 张，指标波动会很大、不可信。", { n: valN });
   // 某个类别标得太少：分类按张数，检测类按框数（只算能参与训练的：没确认的预标注、跳过的图不算）
   const clsTask = isClsTask(task);
   const ready = readyOf(task);
-  const fewCls = trainN > 0 ? labels.filter((l) => l.trainCount < ready.min) : [];
+  // 选了数据集版本时，类别数、预标注都是按当前数据算的，对不上版本，不提醒
+  const fewCls = trainN > 0 && !useVersion ? labels.filter((l) => l.trainCount < ready.min) : [];
   const fewClsText = fewCls
     .slice(0, 6)
     .map((l) =>
@@ -512,7 +536,7 @@ export default function Train({ project }: { project: ProjectInfo }) {
 
   // 预标注没人改过的占了不少：没细看就确认的话，模型会把自己认错的也学进去
   const rawPct = trainable ? Math.round((rawIds.length / trainable) * 100) : 0;
-  const rawMany = rawIds.length >= 10 && rawPct >= 30;
+  const rawMany = !useVersion && rawIds.length >= 10 && rawPct >= 30;
   const confirmRaw = async () => {
     try {
       await api.confirmPrelabels(rawIds);
@@ -530,7 +554,7 @@ export default function Train({ project }: { project: ProjectInfo }) {
     // 凑够约 300 步要的轮数
     const needEpochs = Math.min(500, Math.ceil(300 / stepsPerEpoch));
     modal.confirm({
-      title: fewData ? t("数据太少，这样训多半学不到东西") : fewCls.length ? t("有的类别标得太少") : rawMany ? t("预标注大多没人改过") : t("验证集太少"),
+      title: fewData ? t("数据太少，这样训多半学不到东西") : fewCls.length ? t("有的类别标得太少") : rawMany ? t("预标注大多没人改过") : valN === 0 ? t("没有验证集") : t("验证集太少"),
       width: 520,
       content: (
         <div>
@@ -560,7 +584,7 @@ export default function Train({ project }: { project: ProjectInfo }) {
               {t("{n} 张图（约 {pct}%）的标注全是预标注、没人改过。没细看就确认的话，模型会把自己认错的也学进去，越训越偏。建议先去「标注」页把这批翻一遍。", { n: rawIds.length, pct: rawPct })}
             </p>
           )}
-          {fewVal && <p style={{ margin: 0 }}>{t("验证集只有 {n} 张，指标波动会很大、不可信。", { n: valN })}</p>}
+          {fewVal && <p style={{ margin: 0 }}>{valText}</p>}
         </div>
       ),
       okText: t("仍然开始"),
@@ -692,25 +716,33 @@ export default function Train({ project }: { project: ProjectInfo }) {
           <div className="card" style={{ marginBottom: 12 }}>
             <div className="row" style={{ justifyContent: "space-between" }}>
               <span className="muted">{t("可训练图片")}</span>
-              {trainable > 0 && (
+              {/* 选了数据集版本时，划分是版本里存好的，这里调的是当前数据，不显示 */}
+              {trainable > 0 && !ver && (
                 <Button size="small" onClick={() => setSplitOpen(true)}>
                   {t("查看和调整")}
                 </Button>
               )}
             </div>
-            <div className="kpi">{trainable}</div>
-            {split && (
+            <div className="kpi">{ver ? ver.images : trainable}</div>
+            {ver ? (
               <div className="dim" style={{ fontSize: 12 }}>
-                {t("训练 {train} · 验证 {val} · 测试 {test}", { train: split.train, val: split.val, test: split.test })}
-                {split.unset > 0 && ` · ${t("未划分 {n}（开始训练时按比例分配）", { n: split.unset })}`}
+                {t("版本「{name}」：共 {n} 张，训练 / 验证 / 测试 {train} / {val} / {test}", { name: ver.name, n: ver.images, train: ver.train, val: ver.val, test: ver.test })}
+                {counts && counts.unset > 0 && ` · ${t("未划分 {n}（开始训练时按比例分配）", { n: counts.unset })}`}
               </div>
+            ) : (
+              split && (
+                <div className="dim" style={{ fontSize: 12 }}>
+                  {t("训练 {train} · 验证 {val} · 测试 {test}", { train: split.train, val: split.val, test: split.test })}
+                  {split.unset > 0 && ` · ${t("未划分 {n}（开始训练时按比例分配）", { n: split.unset })}`}
+                </div>
+              )
             )}
             {review && cfg.onlyReviewed && !useVersion && (
               <div style={{ color: "var(--warn)", fontSize: 12, marginTop: 4 }}>
                 {t("高级设置里勾了「只用审核通过的图片」，待审核的图这次不参与训练")}
               </div>
             )}
-            {trainable > 0 && trainable < 50 && (
+            {(ver ? ver.images : trainable) > 0 && (ver ? ver.images : trainable) < 50 && (
               <div style={{ color: "var(--warn)", fontSize: 12, marginTop: 6 }}>{fewText}</div>
             )}
           </div>
@@ -868,9 +900,9 @@ export default function Train({ project }: { project: ProjectInfo }) {
                 <div className="dim" style={{ fontSize: 12, marginBottom: 6 }}>
                   {t("每轮约 {n} 步 · 共约 {m} 步", { n: stepsPerEpoch, m: totalSteps })}
                   {fewData && <span style={{ color: "var(--warn)" }}> · {t("步数太少，多半学不到东西")}</span>}
-                  {fewVal && <div style={{ color: "var(--warn)" }}>{t("验证集只有 {n} 张，指标波动会很大、不可信。", { n: valN })}</div>}
+                  {fewVal && <div style={{ color: "var(--warn)" }}>{valText}</div>}
                   {fewCls.length > 0 && <div style={{ color: "var(--warn)" }}>{t("这些类别标得太少，容易认不出：{list}", { list: fewClsText })}</div>}
-                  {rawIds.length > 0 && (
+                  {rawIds.length > 0 && !useVersion && (
                     <div style={{ color: rawMany ? "var(--warn)" : undefined }}>
                       {t("{n} 张图的标注全是预标注、没人改过", { n: rawIds.length })}
                       <Button type="link" size="small" style={{ padding: "0 4px", height: "auto", fontSize: 12 }} onClick={() => annotateQueue(rawIds, t("预标注没人改过的图"))}>
@@ -1063,6 +1095,9 @@ export default function Train({ project }: { project: ProjectInfo }) {
                         </Button>
                       ) : errHint?.fix === "data" ? (
                         <Button size="small" onClick={() => setPage("data")}>{t("去数据页")}</Button>
+                      ) : !errHint ? (
+                        // 没认出来的错误：直接反馈（反馈会带上最近两次训练的日志和出错信息）
+                        <Button size="small" onClick={() => window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT))}>{t("反馈这个问题")}</Button>
                       ) : undefined
                     }
                   />
@@ -1074,7 +1109,7 @@ export default function Train({ project }: { project: ProjectInfo }) {
                   </div>
                   <div>
                     <div className="muted">
-                      {t("验证集")} <span style={{ color: "#2fb67c" }}>{mn.m50}</span> / <span style={{ color: "#9b7bf2" }}>{mn.m}</span>
+                      {noValRun(run) ? t("训练集（没有验证集，分数偏高）") : t("验证集")} <span style={{ color: "#2fb67c" }}>{mn.m50}</span> / <span style={{ color: "#9b7bf2" }}>{mn.m}</span>
                       {run.bestMap50 != null && <span style={{ marginLeft: 8 }}>{t("最好 {v}", { v: run.bestMap50.toFixed(3) })}</span>}
                     </div>
                     <LineChart

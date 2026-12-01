@@ -97,6 +97,7 @@ pub fn run() {
             commands::stop_import,
             commands::extract_video,
             commands::probe_stream,
+            commands::video_durations,
             commands::extract_stream,
             commands::stop_extract,
             commands::keypoint_template,

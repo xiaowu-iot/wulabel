@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, errText, HealthProgress, HealthReport, isClsTask, Issue, IssueKind, ProjectInfo, RunInfo, thumbUrl } from "../api";
 import { Mark, useApp, useReview } from "../store";
 import { statusTag } from "../status";
-import { fmtTime } from "./Train";
+import { fmtTime, metricNames, rateMetric } from "./Train";
 import { t } from "../i18n";
 
 type Filter = IssueKind | "dup_image";
@@ -63,6 +63,7 @@ export default function Health({ project }: { project: ProjectInfo }) {
   const annotateImage = useApp((s) => s.annotateImage);
   const annotateQueue = useApp((s) => s.annotateQueue);
   const refreshStats = useApp((s) => s.refreshStats);
+  const setAppPage = useApp((s) => s.setPage);
   const [report, setReport] = useState<HealthReport | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [runs, setRuns] = useState<RunInfo[]>([]);
@@ -91,6 +92,13 @@ export default function Health({ project }: { project: ProjectInfo }) {
           : KINDS,
     [cls, multi],
   );
+  // 这次体检没用模型：要模型的那几项不摆灰卡片，收成一行「训练后还能查：…」
+  const noModel = !!report && !report.runId;
+  const shown = useMemo(() => (noModel ? kinds.filter((k) => !k.model) : kinds), [kinds, noModel]);
+  const modelKinds = kinds.filter((k) => k.model).map((k) => k.name);
+  const mn = metricNames(project.task);
+  // 一张标好的图都没有：体检查不出什么，先去标
+  const nothingLabeled = project.stats.labeled + project.stats.reviewed === 0;
 
   useEffect(() => {
     api.healthLoad().then((r) => {
@@ -152,9 +160,9 @@ export default function Health({ project }: { project: ProjectInfo }) {
   // 默认选中第一个有问题的类型
   useEffect(() => {
     if (report && filter == null) {
-      setFilter((kinds.find((k) => counts[k.key]) ?? kinds[0]).key);
+      setFilter((shown.find((k) => counts[k.key]) ?? shown[0]).key);
     }
-  }, [report, counts, filter, kinds]);
+  }, [report, counts, filter, shown]);
 
   const start = async () => {
     stopping.current = false;
@@ -347,7 +355,15 @@ export default function Health({ project }: { project: ProjectInfo }) {
             value={runId ?? 0}
             onChange={(v) => setRunId(v === 0 ? null : v)}
             options={[
-              ...runs.map((r) => ({ value: r.id, label: t("用模型检查：{name} · mAP50 {map}", { name: r.name, map: r.bestMap50?.toFixed(3) ?? "—" }) })),
+              // 分类项目看准确率、检测类看 mAP50，和训练页一样带上「差 / 一般 / 可用」
+              ...runs.map((r) => ({
+                value: r.id,
+                label: t("用模型检查：{name} · {metric} {score}", {
+                  name: r.name,
+                  metric: mn.m50,
+                  score: r.bestMap50 == null ? "—" : `${r.bestMap50.toFixed(3)}（${rateMetric(project.task, r.bestMap50).word}）`,
+                }),
+              })),
               { value: 0, label: t("只做规则检查（不用模型）") },
             ]}
           />
@@ -369,17 +385,38 @@ export default function Health({ project }: { project: ProjectInfo }) {
         </div>
       )}
 
-      {runs.length === 0 && (
+      {/* 要模型的检查收成一行：没模型给「去训练」，有模型但这次没用就提示选上模型再体检 */}
+      {(runs.length === 0 || noModel) && !(nothingLabeled && !report) && (
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message={t("还没有训练好的模型，现在只能做规则检查。训练一个模型后再体检，可以找出漏标、错标和框画偏的地方。")}
+          message={
+            <span>
+              {runs.length === 0
+                ? t("训练后还能查：{kinds}", { kinds: modelKinds.join("、") })
+                : t("在右上角选一个模型再体检，还能查：{kinds}", { kinds: modelKinds.join("、") })}
+              {runs.length === 0 && (
+                <Button size="small" type="link" onClick={() => setAppPage("train")}>
+                  {t("去训练")}
+                </Button>
+              )}
+            </span>
+          }
         />
       )}
 
       {!report ? (
-        loaded && (
+        loaded &&
+        (nothingLabeled ? (
+          <div className="card" style={{ padding: 48 }}>
+            <Empty description={t("还没有标好的图。先标几十张再来体检")}>
+              <Button type="primary" onClick={() => setAppPage("annotate")}>
+                {t("去标注")}
+              </Button>
+            </Empty>
+          </div>
+        ) : (
           <div className="card" style={{ padding: 48 }}>
             <Empty description={t("还没有体检过")}>
               <Button type="primary" onClick={start} loading={!!running}>
@@ -387,11 +424,11 @@ export default function Health({ project }: { project: ProjectInfo }) {
               </Button>
             </Empty>
           </div>
-        )
+        ))
       ) : (
         <>
-          <div className="cards" style={{ gridTemplateColumns: `repeat(${kinds.length}, 1fr)`, marginBottom: 12 }}>
-            {kinds.map((k) => {
+          <div className="cards" style={{ gridTemplateColumns: `repeat(${shown.length}, 1fr)`, marginBottom: 12 }}>
+            {shown.map((k) => {
               const n = counts[k.key] ?? 0;
               const off = k.model && !report.runId;
               return (
