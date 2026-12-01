@@ -143,5 +143,7 @@
   "这个模型是「{m}」任务，和项目的任务类型不一致": "Dies ist ein „{m}“-Modell und passt nicht zur Aufgabe des Projekts",
   "已停止训练": "Training gestoppt",
   "训练没有产出模型": "Das Training hat kein Modell erzeugt",
-  "评估没有完成：{e}": "Bewertung nicht abgeschlossen: {e}"
+  "评估没有完成：{e}": "Bewertung nicht abgeschlossen: {e}",
+  "没有验证集或测试集，没法评估。到「训练」页点「查看和调整」分出验证集，再评估": "Kein Validierungs- oder Testset, eine Evaluierung ist nicht möglich. Klicken Sie auf der Seite „Trainieren“ auf „Ansehen und anpassen“, teilen Sie ein Validierungsset ab und evaluieren Sie dann",
+  "没有验证集，用训练集算分数（分数偏高，说明不了模型好坏）。可以在「训练」页点「查看和调整」分出 10%~20% 作为验证集。": "Kein Validierungsset, der Wert wird auf dem Trainingsset berechnet (zu hoch, sagt nichts über die Qualität des Modells aus). Klicken Sie auf der Seite „Trainieren“ auf „Ansehen und anpassen“ und teilen Sie 10%~20% als Validierungsset ab."
 }

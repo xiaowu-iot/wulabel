@@ -143,5 +143,7 @@
   "这个模型是「{m}」任务，和项目的任务类型不一致": "Ini model tugas \"{m}\", tidak sesuai dengan jenis tugas proyek",
   "已停止训练": "Pelatihan dihentikan",
   "训练没有产出模型": "Pelatihan tidak menghasilkan model",
-  "评估没有完成：{e}": "Evaluasi tidak selesai: {e}"
+  "评估没有完成：{e}": "Evaluasi tidak selesai: {e}",
+  "没有验证集或测试集，没法评估。到「训练」页点「查看和调整」分出验证集，再评估": "Tidak ada set validasi atau set uji, jadi tidak bisa dievaluasi. Di halaman \"Pelatihan\", klik \"Lihat dan atur\" untuk membagi set validasi, lalu evaluasi lagi",
+  "没有验证集，用训练集算分数（分数偏高，说明不了模型好坏）。可以在「训练」页点「查看和调整」分出 10%~20% 作为验证集。": "Tidak ada set validasi, skor dihitung dari set latih (terlalu tinggi, tidak menunjukkan bagus atau tidaknya model). Di halaman \"Pelatihan\", klik \"Lihat dan atur\" untuk membagi 10%~20% sebagai set validasi."
 }

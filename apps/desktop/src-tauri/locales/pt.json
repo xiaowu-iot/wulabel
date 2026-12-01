@@ -494,5 +494,8 @@
   "识别报告": "Relatório de reconhecimento",
   "共 {n} 个文件，{g} 个单号（文件夹）": "{n} arquivos no total, {g} pedidos (pastas)",
   "{n} 个文件": "{n} arquivos",
-  "打不开这个文件：{path}": "Não foi possível abrir este arquivo: {path}"
+  "打不开这个文件：{path}": "Não foi possível abrir este arquivo: {path}",
+  "没有能导入的图片。{hint}": "Nenhuma imagem para importar. {hint}",
+  "跳过 {n} 张 HEIC 等格式（苹果手机格式），暂不支持。可以在手机「设置 → 相机 → 格式」里选「兼容性最佳」，或者先转成 JPG": "{n} imagens em HEIC ou formato parecido (formato do iPhone) foram ignoradas, pois ainda não são suportadas. No iPhone, escolha \"Mais Compatível\" em \"Ajustes → Câmera → Formatos\", ou converta antes para JPG",
+  "跳过 {n} 张 {exts} 格式的图，暂不支持，先转成 JPG 再导入": "{n} imagens em formato {exts} foram ignoradas, pois ainda não são suportadas. Converta para JPG antes de importar"
 }

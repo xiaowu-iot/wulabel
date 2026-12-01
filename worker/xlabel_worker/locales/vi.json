@@ -143,5 +143,7 @@
   "这个模型是「{m}」任务，和项目的任务类型不一致": "Đây là mô hình tác vụ \"{m}\", không khớp với loại tác vụ của dự án",
   "已停止训练": "Đã dừng huấn luyện",
   "训练没有产出模型": "Huấn luyện không tạo ra mô hình",
-  "评估没有完成：{e}": "Đánh giá chưa xong: {e}"
+  "评估没有完成：{e}": "Đánh giá chưa xong: {e}",
+  "没有验证集或测试集，没法评估。到「训练」页点「查看和调整」分出验证集，再评估": "Không có tập kiểm định hoặc tập kiểm tra, không thể đánh giá. Vào trang “Huấn luyện”, nhấn “Xem và điều chỉnh” để chia tập kiểm định rồi đánh giá lại",
+  "没有验证集，用训练集算分数（分数偏高，说明不了模型好坏）。可以在「训练」页点「查看和调整」分出 10%~20% 作为验证集。": "Không có tập kiểm định, dùng tập huấn luyện để tính điểm (điểm cao hơn thực tế, không nói lên được mô hình tốt hay xấu). Có thể vào trang “Huấn luyện”, nhấn “Xem và điều chỉnh” để chia 10%~20% làm tập kiểm định."
 }

@@ -494,5 +494,8 @@
   "识别报告": "Recognition report",
   "共 {n} 个文件，{g} 个单号（文件夹）": "{n} files, {g} orders (folders)",
   "{n} 个文件": "{n} files",
-  "打不开这个文件：{path}": "Can't open this file: {path}"
+  "打不开这个文件：{path}": "Can't open this file: {path}",
+  "没有能导入的图片。{hint}": "No images to import. {hint}",
+  "跳过 {n} 张 HEIC 等格式（苹果手机格式），暂不支持。可以在手机「设置 → 相机 → 格式」里选「兼容性最佳」，或者先转成 JPG": "Skipped {n} HEIC or similar images (iPhone format), not supported yet. On the phone, go to Settings → Camera → Formats and choose \"Most Compatible\", or convert them to JPG first",
+  "跳过 {n} 张 {exts} 格式的图，暂不支持，先转成 JPG 再导入": "Skipped {n} {exts} images, not supported yet. Convert them to JPG before importing"
 }

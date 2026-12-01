@@ -143,5 +143,7 @@
   "这个模型是「{m}」任务，和项目的任务类型不一致": "This is a \"{m}\" model, which doesn't match the project's task type",
   "已停止训练": "Training stopped",
   "训练没有产出模型": "Training produced no model",
-  "评估没有完成：{e}": "Evaluation didn't finish: {e}"
+  "评估没有完成：{e}": "Evaluation didn't finish: {e}",
+  "没有验证集或测试集，没法评估。到「训练」页点「查看和调整」分出验证集，再评估": "No val or test set, so it can't be evaluated. On the \"Train\" page, click \"View and adjust\" to split off a val set, then evaluate",
+  "没有验证集，用训练集算分数（分数偏高，说明不了模型好坏）。可以在「训练」页点「查看和调整」分出 10%~20% 作为验证集。": "No val set, so scores are computed on the training set (they will be too high and can't tell whether the model is good). On the \"Train\" page, click \"View and adjust\" to set aside 10%–20% as a val set."
 }
