@@ -647,15 +647,16 @@ mod tests {
         assert_eq!(confirm_prelabels(&p, &[1]).unwrap(), 1);
         assert!(unedited_prelabels(&p).unwrap().is_empty());
         assert_eq!(load(&p, 1).unwrap().annotations[0].source, "manual");
-        // 图 3 两个预标注框，删掉一个误报：算人改过，变成已标注；重新预测（框不一样）不算
+        // 图 2 改回未标注、换成两个预标注框，删掉一个误报：算人改过，变成已标注；重新预测（框不一样）不算
+        set_status(&p, 2, "todo").unwrap();
         let mut pred2 = bbox(a.id, 30.0, 30.0, 5.0, 5.0);
         pred2.source = "model".into();
-        assert_eq!(save(&p, 3, &[pred.clone(), pred2.clone()]).unwrap(), "todo");
+        assert_eq!(save(&p, 2, &[pred.clone(), pred2.clone()]).unwrap(), "todo");
         let mut pred3 = bbox(a.id, 2.0, 2.0, 6.0, 6.0);
         pred3.source = "model".into();
-        assert_eq!(save(&p, 3, &[pred3]).unwrap(), "todo", "重新预测不算人改过");
-        assert_eq!(save(&p, 3, &[pred.clone(), pred2.clone()]).unwrap(), "todo");
-        assert_eq!(save(&p, 3, &[pred2]).unwrap(), "labeled", "删掉误报框算人改过");
+        assert_eq!(save(&p, 2, &[pred3]).unwrap(), "todo", "重新预测不算人改过");
+        assert_eq!(save(&p, 2, &[pred.clone(), pred2.clone()]).unwrap(), "todo");
+        assert_eq!(save(&p, 2, &[pred2]).unwrap(), "labeled", "删掉误报框算人改过");
         drop(p);
         let _ = fs::remove_dir_all(base);
     }
