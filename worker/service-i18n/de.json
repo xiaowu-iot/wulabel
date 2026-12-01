@@ -18,6 +18,8 @@
   "接口不存在": "Endpunkt nicht gefunden",
   "JSON 需要 image 字段（base64 图片）": "JSON benötigt ein Feld image (Base64-Bild)",
   "图片解码失败": "Bild konnte nicht dekodiert werden",
+  "表单需要 image 或 file 字段（图片文件）": "Das Formular benötigt ein Feld image oder file (die Bilddatei)",
+  "conf 要是 0~1 之间的数字": "conf muss eine Zahl zwischen 0 und 1 sein",
   "推理服务已启动：%d 路视频，HTTP 接口 http://%s:%d": "Inferenzdienst gestartet: %d Stream(s), HTTP-API unter http://%s:%d",
   "已停止": "Beendet",
   "文件夹模式：监控 %s，结果放在 %s": "Ordnermodus: überwache %s, Ergebnisse in %s",

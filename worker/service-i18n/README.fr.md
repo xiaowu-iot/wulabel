@@ -11,6 +11,9 @@ Nécessite Python 3.9 ou plus récent (ni PyTorch ni carte graphique ne sont né
 
 Au premier lancement, un environnement Python est créé automatiquement et onnxruntime, opencv et numpy sont installés (environ 100 Mo). Ensuite, le service démarre directement.
 
+- Si sous Linux la création de l'environnement Python échoue (ensurepip indisponible) : exécutez d'abord `sudo apt install python3-venv`, puis relancez.
+- Pour utiliser un autre index de paquets, définissez la variable d'environnement `PIP_INDEX_URL`, par exemple `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh` (sous Windows, d'abord `set PIP_INDEX_URL=...`, puis `run.bat`).
+
 Pour l'inférence sur un GPU NVIDIA : remplacez `onnxruntime` par `onnxruntime-gpu` dans `requirements.txt`, supprimez le dossier `venv` puis relancez.
 
 ## Configuration : config.json
@@ -83,11 +86,64 @@ Les champs de chaque élément de `detections` dépendent du modèle. Le champ `
 | `GET /health` | État du service et disponibilité de chaque flux |
 | `GET /alerts?limit=50` | Alertes récentes |
 | `GET /alerts/20261101/xxx.jpg` | Capture d'une alerte |
-| `POST /predict?conf=0.4` | Envoie une image (fichier image brut dans le corps de la requête, ou JSON `{"image": "base64"}`) et renvoie les détections |
+| `POST /predict?conf=0.4` | Envoie une image (fichier image brut dans le corps de la requête, JSON `{"image": "base64"}`, ou champ de formulaire `image` / `file`) et renvoie les détections. Sans `conf`, `alert.min_score` est utilisé |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## Brancher sur votre système, mini-programme ou app
+
+Si vous n'avez besoin que de l'API de reconnaissance, `streams` peut rester vide (`[]`) : lancez le service et appelez `POST /predict`. Depuis d'autres ordinateurs, remplacez `127.0.0.1` par l'IP locale de cet ordinateur (`ipconfig` sous Windows, `ip addr` sous Linux) et autorisez le port (8090 par défaut) dans le pare-feu.
+
+L'image peut être envoyée de trois façons, choisissez la plus pratique :
+
+- Le fichier image brut dans le corps de la requête (`Content-Type: image/jpeg`)
+- Un formulaire (`multipart/form-data`) avec le champ `image` ou `file` : FormData du navigateur, `files=` de Python requests et `uploadFile` des mini-programmes fonctionnent ainsi
+- JSON : `{"image": "<l'image en base64>"}`
+
+`conf` est le seuil de confiance ; les résultats dont le score est inférieur ne sont pas renvoyés. Sans lui, `alert.min_score` de `config.json` est utilisé.
+
+Exemple de réponse (modèle de détection ; pour les autres modèles, voir « Résultats selon le type de modèle » plus haut) :
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "sans_casque", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` vaut [x du coin supérieur gauche, y du coin supérieur gauche, largeur, hauteur] en pixels de l'image d'origine ; `ms` est la durée de cette reconnaissance en millisecondes. Si rien n'est trouvé, `detections` est un tableau vide. En cas d'erreur, la réponse est 400 avec `{"error": "raison"}`.
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+JavaScript dans une page web (CORS autorisé, la page peut appeler directement) :
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+À noter :
+
+- Les **mini-programmes** (comme ceux de WeChat) ne peuvent appeler que des domaines HTTPS déclarés dans leur console, pas l'IP de cet ordinateur. Faites envoyer l'image par le mini-programme à votre propre backend HTTPS, qui la transmet à `/predict` ici et renvoie le résultat. Pour les apps, passez aussi de préférence par votre backend.
+- L'API n'a **aucune authentification** : quiconque peut la joindre peut l'utiliser. Utilisez-la uniquement sur le réseau interne et ne l'exposez pas directement sur Internet ; pour un accès externe, placez-la derrière votre propre backend et faites l'authentification là.
 
 ## Mode dossier
 

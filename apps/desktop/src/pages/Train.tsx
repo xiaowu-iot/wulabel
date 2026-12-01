@@ -19,6 +19,7 @@ import AugPanel from "../components/AugPanel";
 import { DownloadEv, downloadPercent, downloadText } from "../components/DownloadProgress";
 import SplitModal from "../components/SplitModal";
 import { ULTRA_ARGS_DOC, ultraGroups, ultraName, ultraTaskOf } from "../ultraModels";
+import { readyOf } from "../trainReady";
 
 /** 内置模型，和 worker/xlabel_worker/models.py 的 MODELS 对应。oneStage：单阶段检测，部署到 TensorRT / NPU 更顺；
  *  yolox：YOLOX 系列（官方数据增强，增强设置里只有翻转生效）；defaultSize：选中时默认的输入尺寸 */
@@ -111,6 +112,30 @@ export const rateMetric = (task: Task, v: number) => {
 
 /** 结果很差，多半什么都没学到（不建议拿去预标注） */
 export const isPoor = (task: Task, v: number | null | undefined) => v == null || v < (task === "classify" ? 0.5 : task === "multilabel" ? 0.3 : 0.1);
+
+/** 默认用哪个模型：训练完成、主指标最高的（一样高取新的）；都没有指标时用最新的。训练中的不算 */
+export const bestRunOf = (runs: RunInfo[]) => {
+  const ready = runs.filter((r) => r.status !== "running");
+  const done = ready.filter((r) => r.status === "done" && r.bestMap50 != null);
+  return done.length ? done.reduce((a, b) => ((b.bestMap50 ?? 0) > (a.bestMap50 ?? 0) ? b : a)) : ready[0] ?? null;
+};
+
+/** 选模型下拉框里的一项：时间 · 模型 · 主指标，指标最高的标「最好」，评估结果差的标「效果差」 */
+export const runOption = (r: RunInfo, task: Task, bestId: number | null | undefined) => {
+  const mn = metricNames(task);
+  const bad = r.status !== "running" && r.bestMap50 != null && rateMetric(task, r.bestMap50).level === "bad";
+  return {
+    value: r.id,
+    disabled: r.status === "running",
+    label: (
+      <span>
+        {`${fmtTime(r.createdAt)} · ${modelName(r)} · ${r.status === "running" ? t("训练中") : `${mn.m50} ${r.bestMap50?.toFixed(3) ?? "—"}`}`}
+        {r.id === bestId && <Tag color="green" style={{ marginLeft: 6 }}>{t("最好")}</Tag>}
+        {bad && <Tag color="orange" style={{ marginLeft: 6 }}>{t("效果差")}</Tag>}
+      </span>
+    ),
+  };
+};
 
 /** 常见的训练错误换成人话。fix：能直接去改的地方（settings 换 PyTorch 版本、cpu 改用 CPU、data 去数据页） */
 export const explainError = (err: string): { hint: string; fix?: "settings" | "cpu" | "data" } | null => {
@@ -208,9 +233,12 @@ export default function Train({ project }: { project: ProjectInfo }) {
   selRef.current = sel;
   const logBox = useRef<HTMLDivElement>(null);
 
+  // 每种任务单独记一份参数（分类 224px、检测 640px 等差别很大）；老版本只有一份 trainConfig，检测项目沿用它
+  const savedCfg = () => prefs.get(cfgKey, task === "detect" ? prefs.get("trainConfig", "") : "");
+  /** 还没记过参数（第一次训练这类任务）：环境信息拿到后按电脑配置选推荐的模型 */
+  const fresh = useRef(!savedCfg());
   const [cfg, setCfg] = useState<TrainConfig>(() => {
-    // 每种任务单独记一份参数（分类 224px、检测 640px 等差别很大）；老版本只有一份 trainConfig，检测项目沿用它
-    const saved = prefs.get(cfgKey, task === "detect" ? prefs.get("trainConfig", "") : "");
+    const saved = savedCfg();
     const base: TrainConfig = {
       model: "frcnn_mobilenet",
       epochs: 30,
@@ -307,6 +335,7 @@ export default function Train({ project }: { project: ProjectInfo }) {
 
   const update = (patch: Partial<TrainConfig>) => {
     const next = { ...cfg, ...patch };
+    fresh.current = false;
     setCfg(next);
     prefs.set(cfgKey, JSON.stringify(next));
   };
@@ -396,9 +425,17 @@ export default function Train({ project }: { project: ProjectInfo }) {
   );
   const baseRun = baseRuns.find((r) => r.id === cfg.baseRun) ?? null;
   const recommended = recommendModel(task, gpuMem);
+  /** 没有 NVIDIA 显卡（或选了只用 CPU），训练会很慢 */
+  const cpuOnly = !isMac && env != null && (!env.gpu || env.cpuFallback || cfg.device === "cpu");
   // 模型选择框：内置模型、Ultralytics 各系列、其他（输入模型名、本地文件）
   const groups = ultraGroups(task);
   const selValue = ultra ? `ul:${cfg.model}` : cfg.model;
+  // 第一次训练这类任务：拿到电脑配置后选推荐的模型（没有显卡时是小模型），记过参数的不动
+  useEffect(() => {
+    if (!env || !fresh.current) return;
+    fresh.current = false;
+    if (selValue !== recommended) pickModel(recommended);
+  }, [env]); // eslint-disable-line react-hooks/exhaustive-deps
   const ultraKnown = groups.flatMap((g) => g.models).find((m) => m.file === cfg.model);
   const optLabel = (name: string, value: string, tags: ReactNode = null) => (
     <span>
@@ -460,7 +497,8 @@ export default function Train({ project }: { project: ProjectInfo }) {
   const fewVal = trainN > 0 && valN <= 2;
   // 某个类别标得太少：分类按张数，检测类按框数（类别里的数是全部标注，所以只是大概）
   const clsTask = isClsTask(task);
-  const fewCls = trainN > 0 ? labels.filter((l) => l.count < (clsTask ? 20 : 30)) : [];
+  const ready = readyOf(task);
+  const fewCls = trainN > 0 ? labels.filter((l) => l.count < ready.min) : [];
   const fewClsText = fewCls
     .slice(0, 6)
     .map((l) => (l.count === 0 ? t("「{name}」还没标过", { name: l.name }) : clsTask ? t("「{name}」{n} 张", { name: l.name, n: l.count }) : t("「{name}」{n} 个框", { name: l.name, n: l.count })))
@@ -506,7 +544,7 @@ export default function Train({ project }: { project: ProjectInfo }) {
             <>
               <p style={{ marginTop: 0 }}>{t("这些类别标得太少，模型很难学会，识别时容易认不出：{list}", { list: fewClsText })}</p>
               <ul style={{ paddingLeft: 18, margin: "0 0 8px" }}>
-                <li>{clsTask ? t("每个类别最好 50 张以上，至少 20 张") : t("每个类别最好 100 个框以上，至少 30 个")}</li>
+                <li>{clsTask ? t("每个类别最好 {good} 张以上，至少 {min} 张", ready) : t("每个类别最好 {good} 个框以上，至少 {min} 个", ready)}</li>
                 <li>{t("实在凑不够的，可以在「标注」页删掉这个类别，删的时候把标注合并到相近的类别")}</li>
               </ul>
             </>
@@ -541,10 +579,10 @@ export default function Train({ project }: { project: ProjectInfo }) {
       })[task];
   const fewText =
     isClsTask(task)
-      ? t("图片较少，建议每个类别至少标 100 张图再训练。")
+      ? t("图片较少，建议每个类别最好标 {good} 张、至少 {min} 张再训练。", ready)
       : task === "pose"
-        ? t("图片较少，建议每个类别至少标 100 个目标再训练。")
-        : t("图片较少，建议每个类别至少标 100 个框再训练。");
+        ? t("图片较少，建议每个类别最好标 {good} 个目标、至少 {min} 个再训练。", ready)
+        : t("图片较少，建议每个类别最好标 {good} 个框、至少 {min} 个再训练。", ready);
 
   const doExport = async () => {
     if (!run) return;
@@ -840,6 +878,14 @@ export default function Train({ project }: { project: ProjectInfo }) {
                     </div>
                   )}
                 </div>
+              )}
+              {cpuOnly && !running && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginBottom: 8 }}
+                  message={t("用 CPU 训练会很慢，几百张图可能要几个小时。建议先用推荐的模型、少一些轮数试一次")}
+                />
               )}
               <Button
                 type="primary"

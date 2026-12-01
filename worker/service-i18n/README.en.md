@@ -11,6 +11,9 @@ Requires Python 3.9 or later (no PyTorch or GPU needed).
 
 The first run creates a Python environment and installs onnxruntime, opencv and numpy (about 100 MB). After that it starts right away.
 
+- If creating the Python environment fails on Linux (ensurepip is not available): run `sudo apt install python3-venv` first, then run again.
+- To use a different package index, set the `PIP_INDEX_URL` environment variable, e.g. `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh` (on Windows, run `set PIP_INDEX_URL=...` first, then `run.bat`).
+
 To run inference on an NVIDIA GPU: replace `onnxruntime` with `onnxruntime-gpu` in `requirements.txt`, delete the `venv` folder and run again.
 
 ## Configuration: config.json
@@ -83,11 +86,64 @@ The fields of each item in `detections` depend on the model. The `task` returned
 | `GET /health` | Service status and whether each stream is online |
 | `GET /alerts?limit=50` | Recent alerts |
 | `GET /alerts/20261101/xxx.jpg` | Alert snapshot |
-| `POST /predict?conf=0.4` | Upload an image (raw image file as the request body, or JSON `{"image": "base64"}`) and get detections back |
+| `POST /predict?conf=0.4` | Upload an image (raw image file as the request body, JSON `{"image": "base64"}`, or form field `image` / `file`) and get detections back. Without `conf`, `alert.min_score` is used |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## Connect it to your own system, mini program or app
+
+If you only need the recognition API, `streams` can be left empty (`[]`): start the service and call `POST /predict`. From other computers, replace `127.0.0.1` with this computer's LAN IP (`ipconfig` on Windows, `ip addr` on Linux) and allow the port (8090 by default) through the firewall.
+
+There are three ways to send the image, use whichever is handy:
+
+- The raw image file as the request body (`Content-Type: image/jpeg`)
+- A form upload (`multipart/form-data`) with the field `image` or `file`: browser FormData, Python requests `files=` and mini program `uploadFile` all work this way
+- JSON: `{"image": "<base64 of the image>"}`
+
+`conf` is the confidence threshold; results scoring below it are not returned. Without it, `alert.min_score` from `config.json` is used.
+
+Example response (detection model; for other models see "Results by model type" above):
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "no_helmet", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` is [top-left x, top-left y, width, height] in original image pixels; `ms` is how many milliseconds this recognition took. When nothing is found, `detections` is an empty array. On errors you get HTTP 400 and `{"error": "reason"}`.
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+JavaScript in a web page (CORS is enabled, so pages can call it directly):
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+Notes:
+
+- **Mini programs** (such as WeChat mini programs) can only call HTTPS domains configured in their admin console, not this computer's IP. Have the mini program send the image to your own HTTPS backend, which forwards it to `/predict` here and returns the result. Apps should also go through your own backend.
+- The API has **no authentication**: anyone who can reach it can use it. Use it only inside your LAN and don't expose it to the public internet; for outside access, put it behind your own backend and do authentication there.
 
 ## Folder mode
 

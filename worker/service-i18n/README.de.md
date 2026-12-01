@@ -11,6 +11,9 @@ Benötigt Python 3.9 oder neuer (kein PyTorch und keine Grafikkarte nötig).
 
 Beim ersten Start wird automatisch eine Python-Umgebung angelegt, und onnxruntime, opencv und numpy werden installiert (ca. 100 MB). Danach startet der Dienst sofort.
 
+- Wenn unter Linux das Anlegen der Python-Umgebung fehlschlägt (ensurepip nicht verfügbar): zuerst `sudo apt install python3-venv` ausführen, dann erneut starten.
+- Für einen anderen Paketindex die Umgebungsvariable `PIP_INDEX_URL` setzen, z. B. `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh` (unter Windows zuerst `set PIP_INDEX_URL=...`, dann `run.bat`).
+
 Inferenz auf einer NVIDIA-GPU: Ersetzen Sie in `requirements.txt` `onnxruntime` durch `onnxruntime-gpu`, löschen Sie den Ordner `venv` und starten Sie erneut.
 
 ## Konfiguration: config.json
@@ -83,11 +86,64 @@ Die Felder jedes Eintrags in `detections` hängen vom Modell ab. Das Feld `task`
 | `GET /health` | Dienststatus und ob jeder Stream online ist |
 | `GET /alerts?limit=50` | Letzte Alarme |
 | `GET /alerts/20261101/xxx.jpg` | Alarm-Schnappschuss |
-| `POST /predict?conf=0.4` | Ein Bild hochladen (Bilddatei direkt als Request-Body oder JSON `{"image": "base64"}`) und die Erkennungen zurückerhalten |
+| `POST /predict?conf=0.4` | Ein Bild hochladen (Bilddatei direkt als Request-Body, JSON `{"image": "base64"}` oder Formularfeld `image` / `file`) und die Erkennungen zurückerhalten. Ohne `conf` gilt `alert.min_score` |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## In eigene Systeme, Miniprogramme oder Apps einbinden
+
+Wenn Sie nur die Erkennungs-API brauchen, kann `streams` leer bleiben (`[]`): Dienst starten und `POST /predict` aufrufen. Von anderen Rechnern aus `127.0.0.1` durch die LAN-IP dieses Rechners ersetzen (`ipconfig` unter Windows, `ip addr` unter Linux) und den Port (Standard 8090) in der Firewall freigeben.
+
+Das Bild lässt sich auf drei Arten senden, nehmen Sie die passende:
+
+- Die Bilddatei direkt als Request-Body (`Content-Type: image/jpeg`)
+- Ein Formular (`multipart/form-data`) mit dem Feld `image` oder `file`: FormData im Browser, `files=` bei Python requests und `uploadFile` in Miniprogrammen funktionieren so
+- JSON: `{"image": "<Bild als Base64>"}`
+
+`conf` ist die Konfidenzschwelle; Ergebnisse mit niedrigerem Score werden nicht zurückgegeben. Ohne Angabe gilt `alert.min_score` aus `config.json`.
+
+Beispielantwort (Erkennungsmodell; Felder anderer Modelle siehe oben unter „Ergebnisse je nach Modelltyp“):
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "ohne_helm", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` ist [x oben links, y oben links, Breite, Höhe] in Pixeln des Originalbilds; `ms` sind die Millisekunden für diese Erkennung. Wird nichts gefunden, ist `detections` ein leeres Array. Bei Fehlern kommt 400 und `{"error": "Grund"}` zurück.
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+JavaScript in einer Webseite (CORS ist freigegeben, Seiten können direkt aufrufen):
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+Hinweise:
+
+- **Miniprogramme** (z. B. WeChat-Miniprogramme) dürfen nur HTTPS-Domains aufrufen, die in ihrer Verwaltungskonsole eingetragen sind, nicht die IP dieses Rechners. Lassen Sie das Miniprogramm das Bild an Ihr eigenes HTTPS-Backend schicken, das es an `/predict` hier weiterleitet und das Ergebnis zurückgibt. Auch Apps sollten über Ihr Backend gehen.
+- Die API hat **keine Authentifizierung**: Wer sie erreicht, kann sie nutzen. Nur im internen Netz verwenden und nicht direkt ins Internet stellen; für Zugriff von außen hinter Ihr eigenes Backend setzen und dort authentifizieren.
 
 ## Ordnermodus
 

@@ -236,11 +236,65 @@ fn subdirs(dir: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// 子文件夹全是 train / val / test 这种划分名：类别在下一层
+fn is_split_layout(top: &[PathBuf]) -> bool {
+    !top.is_empty() && top.iter().all(|d| d.file_name().is_some_and(|n| is_split_name(&n.to_string_lossy())))
+}
+
+/// 不当类别的子文件夹：隐藏文件夹、annotations
+fn skip_class_dir(name: &str) -> bool {
+    name.is_empty() || name.starts_with('.') || name.eq_ignore_ascii_case("annotations")
+}
+
+/// 一个子文件夹（当类别看）里有多少张图
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderCount {
+    pub name: String,
+    pub count: usize,
+}
+
+/// 一个文件夹里一共多少张图，按子文件夹（类别）各多少张
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderScan {
+    pub total: usize,
+    pub folders: Vec<FolderCount>,
+    /// 本身就是项目文件夹（有 project.json）
+    pub is_project: bool,
+}
+
+/// 看看文件夹里有多少图、按子文件夹各多少张：分类项目导入文件夹时问「按文件夹名当类别？」，
+/// 首页打开的不是项目时问「用这些图新建项目？」。分组和 read_cls 一致：train/val/test 下面那层才是类别，同名合并
+pub fn scan_folder(dir: &Path) -> FolderScan {
+    let files = all_images(dir);
+    let depth = if is_split_layout(&subdirs(dir)) { 1 } else { 0 };
+    let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for f in &files {
+        let Ok(rel) = f.strip_prefix(dir) else { continue };
+        let parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+        // 最后一段是文件名；直接放在根目录（或 train/ 下面）的图不属于哪个类别
+        if parts.len() <= depth + 1 {
+            continue;
+        }
+        let name = parts[depth].trim().to_string();
+        if skip_class_dir(&name) {
+            continue;
+        }
+        *counts.entry(name).or_default() += 1;
+    }
+    FolderScan {
+        total: files.len(),
+        folders: counts.into_iter().map(|(name, count)| FolderCount { name, count }).collect(),
+        is_project: dir.join(crate::project::PROJECT_FILE).is_file(),
+    }
+}
+
 /// 分类文件夹：根目录/类别/图片，或 根目录/train|val|test/类别/图片
 fn read_cls(dir: &Path) -> Vec<Item> {
     let mut items = Vec::new();
     let top = subdirs(dir);
-    let split_layout = !top.is_empty() && top.iter().all(|d| d.file_name().is_some_and(|n| is_split_name(&n.to_string_lossy())));
+    let split_layout = is_split_layout(&top);
     let groups: Vec<(Option<String>, PathBuf)> = if split_layout {
         top.iter()
             .flat_map(|s| {
@@ -253,7 +307,7 @@ fn read_cls(dir: &Path) -> Vec<Item> {
     };
     for (split, class_dir) in groups {
         let Some(name) = class_dir.file_name().map(|n| n.to_string_lossy().trim().to_string()) else { continue };
-        if name.is_empty() || name.starts_with('.') || name.eq_ignore_ascii_case("annotations") {
+        if skip_class_dir(&name) {
             continue;
         }
         for img in all_images(&class_dir) {
@@ -690,6 +744,40 @@ mod tests {
         assert_eq!(yaml_names("nc: 2\nnames: ['car', \"person\"]\n"), vec!["car", "person"]);
         assert_eq!(yaml_names("names:\n  - car\n  - bus\ntrain: x\n"), vec!["car", "bus"]);
         assert_eq!(yaml_names("names:\n  1: bus\n  0: 'car'\nnc: 2\n"), vec!["car", "bus"]);
+    }
+
+    /// 按子文件夹数图：根目录散放的图只算总数，隐藏文件夹不当类别；train/val 下面那层才是类别，同名合并
+    #[test]
+    fn scan_folder_counts() {
+        let base = temp("scan");
+        let touch = |rel: &str| {
+            let p = base.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, b"").unwrap();
+        };
+        for f in ["plain/ok/a.jpg", "plain/ok/sub/b.PNG", "plain/bad/c.jpg", "plain/bad/readme.txt", "plain/loose.jpg", "plain/.hidden/d.jpg"] {
+            touch(f);
+        }
+        let s = scan_folder(&base.join("plain"));
+        assert_eq!(s.total, 5);
+        assert!(!s.is_project);
+        assert_eq!(
+            s.folders,
+            vec![FolderCount { name: "bad".into(), count: 1 }, FolderCount { name: "ok".into(), count: 2 }]
+        );
+        for f in ["split/train/cat/x.jpg", "split/val/cat/y.jpg", "split/val/dog/z.jpg"] {
+            touch(f);
+        }
+        let s = scan_folder(&base.join("split"));
+        assert_eq!(s.total, 3);
+        assert_eq!(
+            s.folders,
+            vec![FolderCount { name: "cat".into(), count: 2 }, FolderCount { name: "dog".into(), count: 1 }]
+        );
+        assert_eq!(read_cls(&base.join("split")).len(), 3);
+        let s = scan_folder(&base.join("nothing"));
+        assert_eq!((s.total, s.folders.len()), (0, 0));
+        let _ = fs::remove_dir_all(base);
     }
 
     /// 导出三种格式，再导入新项目，框的数量和位置要一致

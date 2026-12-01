@@ -18,6 +18,8 @@
   "接口不存在": "Endpoint not found",
   "JSON 需要 image 字段（base64 图片）": "JSON body needs an image field (base64 image)",
   "图片解码失败": "Failed to decode image",
+  "表单需要 image 或 file 字段（图片文件）": "The form needs an image or file field (the image file)",
+  "conf 要是 0~1 之间的数字": "conf must be a number between 0 and 1",
   "推理服务已启动：%d 路视频，HTTP 接口 http://%s:%d": "Inference service started: %d stream(s), HTTP API at http://%s:%d",
   "已停止": "Stopped",
   "文件夹模式：监控 %s，结果放在 %s": "Folder mode: watching %s, results in %s",

@@ -11,6 +11,8 @@ from __future__ import annotations
 import base64
 import collections
 import datetime as dt
+import email.parser
+import email.policy
 import json
 import logging
 import os
@@ -561,10 +563,41 @@ class FolderWatcher(threading.Thread):
 # ---------------- HTTP 接口 ----------------
 
 
-def make_handler(det: Detector, streams: list[Stream], alerts: collections.deque, watcher=None):
+def form_image(content_type: str, body: bytes) -> bytes | None:
+    """multipart/form-data 里的图片：字段名 image 或 file（网页 FormData、小程序 uploadFile、requests 的 files= 都是这种）"""
+    msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
+        b"Content-Type: " + content_type.encode("latin-1") + b"\r\n\r\n" + body
+    )
+    if not msg.is_multipart():
+        return None
+    parts = {}
+    for part in msg.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        if name and name not in parts:
+            parts[name] = part.get_payload(decode=True)
+    return parts.get("image") or parts.get("file")
+
+
+def make_handler(det: Detector, streams: list[Stream], alerts: collections.deque, watcher=None, default_conf: float = 0.4):
+    """default_conf：/predict 没带 conf 参数时的置信度阈值（main 里用配置的 alert.min_score）"""
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
+
+        def end_headers(self):
+            # 允许网页直接调用（跨域）
+            self.send_header("Access-Control-Allow-Origin", "*")
+            super().end_headers()
+
+        def do_OPTIONS(self):
+            # 浏览器跨域预检
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Max-Age", "86400")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def send_json(self, obj, code=200):
             data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -609,19 +642,34 @@ def make_handler(det: Detector, streams: list[Stream], alerts: collections.deque
                 self.send_json({"error": tr("接口不存在")}, 404)
                 return
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            if self.headers.get("Content-Type", "").startswith("application/json"):
+            ctype = self.headers.get("Content-Type", "")
+            # 三种传法：图片原始字节；JSON {"image": base64}；表单（multipart/form-data）字段 image 或 file
+            if ctype.startswith("application/json"):
                 try:
                     body = base64.b64decode(json.loads(body)["image"])
                 except Exception:
                     self.send_json({"error": tr("JSON 需要 image 字段（base64 图片）")}, 400)
                     return
-            img = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_COLOR)
+            elif ctype.startswith("multipart/form-data"):
+                try:
+                    body = form_image(ctype, body)
+                except Exception:
+                    body = None
+                if not body:
+                    self.send_json({"error": tr("表单需要 image 或 file 字段（图片文件）")}, 400)
+                    return
+            img = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_COLOR) if body else None
             if img is None:
                 self.send_json({"error": tr("图片解码失败")}, 400)
                 return
             q = dict(p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p)
+            try:
+                conf = float(q["conf"]) if q.get("conf") else default_conf
+            except ValueError:
+                self.send_json({"error": tr("conf 要是 0~1 之间的数字")}, 400)
+                return
             t0 = time.time()
-            dets = det.detect(img, float(q.get("conf", 0.4)))
+            dets = det.detect(img, conf)
             self.send_json(
                 {"task": det.task, "width": img.shape[1], "height": img.shape[0], "detections": dets, "ms": round((time.time() - t0) * 1000, 1)}
             )
@@ -652,7 +700,7 @@ def main():
         watcher = FolderWatcher(wcfg, cfg, det, notifier, alerts)
         watcher.start()
     port = int(cfg.get("port", 8090))
-    server = ThreadingHTTPServer((cfg.get("host", "0.0.0.0"), port), make_handler(det, streams, alerts, watcher))
+    server = ThreadingHTTPServer((cfg.get("host", "0.0.0.0"), port), make_handler(det, streams, alerts, watcher, float((cfg.get("alert") or {}).get("min_score", 0.4))))
     log.info(tr("推理服务已启动：%d 路视频，HTTP 接口 http://%s:%d"), len(streams), cfg.get("host", "0.0.0.0"), port)
     try:
         server.serve_forever()

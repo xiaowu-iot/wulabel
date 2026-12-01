@@ -21,7 +21,9 @@ export default function Home() {
   const [recent, setRecent] = useState<RecentProject[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [sums, setSums] = useState<Record<string, ProjectSummary | null>>({});
-  const { message } = App.useApp();
+  // 「打开项目」选到的是照片文件夹：用它新建项目，建好自动导入
+  const [fromFolder, setFromFolder] = useState<string | null>(null);
+  const { message, modal } = App.useApp();
   const setProject = useApp((s) => s.setProject);
 
   const load = useCallback(() => {
@@ -53,7 +55,37 @@ export default function Home() {
 
   const pickAndOpen = async () => {
     const dir = await open({ directory: true, title: t("选择项目文件夹") });
-    if (typeof dir === "string") openPath(dir);
+    if (typeof dir !== "string") return;
+    try {
+      setProject(await api.openProject(dir));
+    } catch (e) {
+      // 不是项目但里面有图：问要不要用这些图新建项目；没有图（或本来就是项目、只是打不开）照常报错
+      const scan = await api.scanFolder(dir).catch(() => null);
+      if (!scan || scan.isProject || scan.total === 0) {
+        message.error(errText(e));
+        load();
+        return;
+      }
+      modal.confirm({
+        title: t("这个文件夹不是项目，用里面的图新建一个项目？"),
+        content: (
+          <div>
+            <div>{t("找到 {n} 张图片。建好项目后会自动导入，原来的文件夹不会被改动。", { n: scan.total })}</div>
+            {scan.folders.length >= 2 && (
+              <div className="muted" style={{ marginTop: 6 }}>
+                {t("图片按子文件夹分好了类的话，任务类型选「图像分类」，导入时可以直接按文件夹名标好。")}
+              </div>
+            )}
+          </div>
+        ),
+        okText: t("新建项目"),
+        cancelText: t("取消"),
+        onOk: () => {
+          setFromFolder(dir);
+          setShowNew(true);
+        },
+      });
+    }
   };
 
   const remove = async (path: string) => {
@@ -83,7 +115,7 @@ export default function Home() {
       <h1>{t("项目")}</h1>
       <p className="desc">{t("一个项目就是一个文件夹，整个拷走就能在另一台电脑上打开。")}</p>
 
-      <GuideCard hasProject={recent.length > 0} summary={latest ? sums[latest.path] : null} onNewProject={() => setShowNew(true)} />
+      <GuideCard hasProject={recent.length > 0} latest={latest} summary={latest ? sums[latest.path] : null} onNewProject={() => setShowNew(true)} />
 
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
         <h2 style={{ fontSize: 14, margin: 0 }}>{t("最近项目")}</h2>
@@ -178,7 +210,15 @@ export default function Home() {
         </div>
       )}
 
-      <NewProjectModal openState={showNew} onClose={() => setShowNew(false)} />
+      <NewProjectModal
+        openState={showNew}
+        onClose={() => {
+          setShowNew(false);
+          setFromFolder(null);
+        }}
+        initialName={fromFolder ? fromFolder.split(/[\\/]/).filter(Boolean).pop() : undefined}
+        importDir={fromFolder}
+      />
     </div>
   );
 }

@@ -11,6 +11,9 @@ Cần Python 3.9 trở lên (không cần PyTorch, cũng không cần card đồ
 
 Lần chạy đầu tiên sẽ tự tạo môi trường Python và cài onnxruntime, opencv, numpy (khoảng 100 MB). Từ lần sau sẽ khởi động ngay.
 
+- Nếu trên Linux báo không tạo được môi trường Python (ensurepip không khả dụng): chạy `sudo apt install python3-venv` trước, rồi chạy lại.
+- Muốn đổi nguồn tải gói: đặt biến môi trường `PIP_INDEX_URL`, ví dụ `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh` (Windows: chạy `set PIP_INDEX_URL=...` trước rồi chạy `run.bat`).
+
 Muốn suy luận bằng GPU NVIDIA: đổi `onnxruntime` thành `onnxruntime-gpu` trong `requirements.txt`, xóa thư mục `venv` rồi chạy lại.
 
 ## Cấu hình config.json
@@ -83,11 +86,64 @@ Các trường của mỗi mục trong `detections` tùy theo mô hình. Trườ
 | `GET /health` | Trạng thái dịch vụ, từng luồng video có trực tuyến hay không |
 | `GET /alerts?limit=50` | Các cảnh báo gần đây |
 | `GET /alerts/20261101/xxx.jpg` | Ảnh chụp cảnh báo |
-| `POST /predict?conf=0.4` | Tải lên một ảnh (đặt thẳng tệp ảnh vào thân yêu cầu, hoặc JSON `{"image": "base64"}`), trả về kết quả phát hiện |
+| `POST /predict?conf=0.4` | Tải lên một ảnh (đặt thẳng tệp ảnh vào thân yêu cầu, JSON `{"image": "base64"}`, hoặc trường biểu mẫu `image` / `file`), trả về kết quả phát hiện. Không có `conf` thì dùng `alert.min_score` |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## Kết nối vào hệ thống, Mini Program, App của bạn
+
+Nếu chỉ dùng làm API nhận diện, có thể để trống `streams` (`[]`): khởi động dịch vụ rồi gọi `POST /predict`. Truy cập từ máy khác thì thay `127.0.0.1` bằng IP mạng LAN của máy này (Windows xem bằng `ipconfig`, Linux bằng `ip addr`) và mở cổng (mặc định 8090) trên tường lửa.
+
+Có ba cách gửi ảnh, chọn cách tiện nhất:
+
+- Đặt thẳng tệp ảnh vào thân yêu cầu (`Content-Type: image/jpeg`)
+- Gửi biểu mẫu (`multipart/form-data`) với trường `image` hoặc `file`: FormData trên trình duyệt, `files=` của Python requests và `uploadFile` của Mini Program đều theo cách này
+- JSON: `{"image": "<ảnh dạng base64>"}`
+
+`conf` là ngưỡng độ tin cậy, kết quả có điểm thấp hơn sẽ không trả về. Không truyền thì dùng `alert.min_score` trong `config.json`.
+
+Ví dụ phản hồi (mô hình phát hiện; trường của các mô hình khác xem mục "Kết quả theo từng loại mô hình" ở trên):
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "khong_mu_bao_ho", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` là [x góc trên trái, y góc trên trái, rộng, cao] theo pixel ảnh gốc; `ms` là số mili giây lần nhận diện này mất. Không nhận diện được gì thì `detections` là mảng rỗng. Khi lỗi trả về 400 và `{"error": "lý do"}`.
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+JavaScript trên trang web (đã cho phép CORS, trang web gọi trực tiếp được):
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+Lưu ý:
+
+- **Mini Program** (ví dụ Mini Program của WeChat) chỉ gọi được các tên miền HTTPS đã cấu hình trong trang quản trị, không kết nối thẳng tới IP của máy này. Hãy để Mini Program gửi ảnh tới backend HTTPS của bạn, backend chuyển tiếp tới `/predict` ở đây rồi trả kết quả về. App cũng nên đi qua backend của bạn.
+- API **không có xác thực**, ai kết nối được cũng dùng được. Chỉ dùng trong mạng nội bộ, đừng mở thẳng ra Internet; nếu cần dùng từ bên ngoài, đặt sau backend của bạn và xác thực ở đó.
 
 ## Chế độ thư mục
 

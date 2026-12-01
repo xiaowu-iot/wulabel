@@ -11,6 +11,9 @@ Python 3.9 以降が必要です（PyTorch も GPU も不要です）。
 
 初回実行時は Python 環境を自動で作成し、onnxruntime、opencv、numpy（約 100 MB）をインストールします。2 回目以降はすぐに起動します。
 
+- Linux で Python 環境の作成に失敗する場合（ensurepip が使えない）：先に `sudo apt install python3-venv` を実行してから、もう一度実行してください。
+- ダウンロード元を変えたい場合：環境変数 `PIP_INDEX_URL` を設定します。例：`PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh`（Windows は先に `set PIP_INDEX_URL=...` を実行してから `run.bat`）。
+
 NVIDIA の GPU で推論する場合：`requirements.txt` の `onnxruntime` を `onnxruntime-gpu` に置き換え、`venv` フォルダーを削除してから再実行してください。
 
 ## 設定：config.json
@@ -83,11 +86,64 @@ Webhook で `with_image` を有効にすると、`image_base64` フィールド�
 | `GET /health` | サービスの状態、各ストリームがオンラインかどうか |
 | `GET /alerts?limit=50` | 最近のアラート |
 | `GET /alerts/20261101/xxx.jpg` | アラートのスナップショット |
-| `POST /predict?conf=0.4` | 画像を 1 枚アップロード（リクエスト本文に画像ファイルをそのまま入れるか、JSON `{"image": "base64"}`）すると、検出結果を返します |
+| `POST /predict?conf=0.4` | 画像を 1 枚アップロード（リクエスト本文に画像ファイルをそのまま入れる、JSON `{"image": "base64"}`、またはフォームのフィールド `image` / `file`）すると、検出結果を返します。`conf` を省略すると `alert.min_score` を使います |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## 自社のシステム・ミニプログラム・アプリにつなぐ
+
+認識 API としてだけ使うなら、`streams` は空（`[]`）でかまいません。起動したら `POST /predict` を呼び出します。他の PC から使うときは、`127.0.0.1` をこの PC の LAN IP（Windows は `ipconfig`、Linux は `ip addr` で確認）に置き換え、ファイアウォールでポート（既定 8090）を許可してください。
+
+画像の送り方は 3 通りあります。使いやすいものを選んでください：
+
+- リクエスト本文に画像ファイルをそのまま入れる（`Content-Type: image/jpeg`）
+- フォームでアップロード（`multipart/form-data`）、フィールド名は `image` または `file`：ブラウザーの FormData、Python requests の `files=`、ミニプログラムの `uploadFile` はこの方式です
+- JSON：`{"image": "画像の base64"}`
+
+`conf` は信頼度のしきい値で、スコアがこれより低い結果は返しません。省略すると `config.json` の `alert.min_score` を使います。
+
+レスポンス例（検出モデル。他のモデルのフィールドは上の「モデルごとの結果」を参照）：
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "ヘルメット未着用", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` は [左上 x, 左上 y, 幅, 高さ]（元画像のピクセル）、`ms` は今回の認識にかかったミリ秒です。何も見つからないときは `detections` が空の配列になります。エラー時は 400 と `{"error": "理由"}` を返します。
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+Web ページの JavaScript（CORS を許可しているので、ページから直接呼び出せます）：
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+注意：
+
+- **ミニプログラム**（WeChat ミニプログラムなど）は管理画面で設定した HTTPS ドメインにしかリクエストできず、この PC の IP には直接つなげません。ミニプログラムから自社の HTTPS バックエンドに画像を送り、バックエンドがここの `/predict` に転送して結果を返すようにしてください。アプリも自社のバックエンド経由をおすすめします。
+- この API には**認証がありません**。つながる人は誰でも使えます。社内 LAN だけで使い、インターネットに直接公開しないでください。外部から使う場合は自社のバックエンドの後ろに置き、バックエンドで認証してください。
 
 ## フォルダーモード
 

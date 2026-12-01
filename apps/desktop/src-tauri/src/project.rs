@@ -161,6 +161,14 @@ pub struct ProjectSummary {
     pub labeled: i64,
     pub runs: i64,
     pub cover: Option<String>,
+    /// 每个类别标了多少（和标注页类别计数一样），新手引导用它判断「标一小批」够不够训练
+    pub label_counts: Vec<i64>,
+}
+
+fn label_counts(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<i64>> {
+    let mut st = conn.prepare("SELECT (SELECT COUNT(*) FROM annotations a WHERE a.label_id = l.id) FROM labels l ORDER BY l.sort, l.id")?;
+    let v = st.query_map([], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(v)
 }
 
 /// 只读打开项目的数据库读概况，不改动项目；读不到返回 None
@@ -187,7 +195,8 @@ pub fn summary(path: &Path) -> Option<ProjectSummary> {
     let cover = hash
         .and_then(|h| fs::read(path.join(THUMBS_DIR).join(format!("{h}.jpg"))).ok())
         .map(|b| format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)));
-    Some(ProjectSummary { images, labeled, runs, cover })
+    let label_counts = label_counts(&conn).unwrap_or_default();
+    Some(ProjectSummary { images, labeled, runs, cover, label_counts })
 }
 
 pub fn load_recent(config_dir: &Path) -> Vec<RecentProject> {
@@ -233,4 +242,21 @@ pub fn remove_recent(config_dir: &Path, path: &str) -> AppResult<()> {
 fn same_path(a: &str, b: &str) -> bool {
     // Windows 路径不区分大小写
     if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn summary_label_counts() {
+        let base = crate::dataset::tests::temp("summary");
+        let p = Project::create(&base, "s", "classify").unwrap();
+        crate::annotations::add_label(&p, "ok", "#0f0").unwrap();
+        crate::annotations::add_label(&p, "bad", "#f00").unwrap();
+        let s = summary(&p.root).unwrap();
+        assert_eq!((s.images, s.label_counts), (0, vec![0, 0]));
+        drop(p);
+        let _ = fs::remove_dir_all(base);
+    }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, App, Button, Checkbox, Dropdown, Empty, Input, InputNumber, Modal, Pagination, Progress, Segmented, Select, Tag, Tooltip } from "antd";
+import { Alert, App, Button, Checkbox, Dropdown, Empty, Input, InputNumber, Modal, Pagination, Popover, Progress, Segmented, Select, Tag, Tooltip } from "antd";
 import {
   AimOutlined,
   CheckSquareOutlined,
@@ -14,6 +14,7 @@ import {
   FolderAddOutlined,
   LinkOutlined,
   RollbackOutlined,
+  SettingOutlined,
   SwapOutlined,
   TeamOutlined,
   VideoCameraOutlined,
@@ -24,6 +25,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   api,
   errText,
+  FolderScan,
   ImageItem,
   ImageStatus,
   ImportProgress,
@@ -42,6 +44,7 @@ import { prefs, useApp, useReview } from "../store";
 import { statusTag } from "../status";
 import { t } from "../i18n";
 import { xuntongEnabled } from "../features";
+import { allReady, readyOf } from "../trainReady";
 import ImageViewer from "../components/ImageViewer";
 import ExportModal from "../components/ExportModal";
 import VersionsModal from "../components/VersionsModal";
@@ -93,6 +96,8 @@ export default function Data({ project }: { project: ProjectInfo }) {
   // 按类别筛：类别 id；-1 一个标注都没有；-2 有预标注还没确认
   const [labelFilter, setLabelFilter] = useState<number | null>(null);
   const [labelList, setLabelList] = useState<Label[]>([]);
+  // 类别读回来之前不显示下一步提示，免得先闪一下「先添加类别」
+  const [labelsLoaded, setLabelsLoaded] = useState(false);
   // 按导入批次筛：只看某次导入的图
   const [batchFilter, setBatchFilter] = useState<number | null>(null);
   const [batches, setBatches] = useState<ImportBatch[]>([]);
@@ -151,6 +156,7 @@ export default function Data({ project }: { project: ProjectInfo }) {
       setTotal(r.total);
       setLast(await api.lastImport());
       setLabelList(await api.listLabels());
+      setLabelsLoaded(true);
       setBatches(await api.listImportBatches());
     } catch (e) {
       message.error(errText(e));
@@ -405,17 +411,142 @@ export default function Data({ project }: { project: ProjectInfo }) {
       : t("写入项目 {done} / {total} 张", { done: n, total: half });
   };
 
+  /** 导入分类数据集 / 带标注的数据集（选好的文件夹） */
+  const importDatasetDir = useCallback(
+    async (dir: string) => {
+      if (importing.current) return;
+      importing.current = true;
+      importCopy.current = true; // 导入数据集总是复制
+      setProgress({ done: 0, total: 0 });
+      const unlisten = await listen<ImportProgress>("import-progress", (e) => setProgress(e.payload));
+      try {
+        const r = await api.importDataset(dir);
+        await load();
+        await refreshStats();
+        modal.success({
+          title: t("已导入 {format} 数据集", { format: r.format }),
+          width: 520,
+          content: (
+            <div>
+              <div>
+                {t("{images} 张图片：新增 {added}，重复 {dup}；导入 {boxes} 个标注（{format}）", {
+                  images: r.images,
+                  added: r.added,
+                  dup: r.duplicated,
+                  boxes: r.boxes,
+                  format: r.format,
+                })}
+              </div>
+              {r.labelsAdded.length > 0 && <div className="muted">{t("新增类别：{list}", { list: r.labelsAdded.join(t("、")) })}</div>}
+              {r.keptExisting > 0 && <div className="muted">{t("{n} 张重复图片已有标注，保留原标注", { n: r.keptExisting })}</div>}
+              {r.failed.length > 0 && <div style={{ color: "var(--warn)" }}>{t("{n} 张读取失败", { n: r.failed.length })}</div>}
+            </div>
+          ),
+        });
+      } catch (e) {
+        message.error(errText(e));
+      } finally {
+        unlisten();
+        setProgress(null);
+        importing.current = false;
+      }
+    },
+    [load, refreshStats, message, modal],
+  );
+
+  /** 文件夹里有好几个带图的子文件夹：问要不要按文件夹名当类别直接标好。
+   *  返回 dataset（按文件夹分类）/ images（只导入图片）/ null（关掉了，什么都不做） */
+  const askClassFolders = useCallback(
+    (scan: FolderScan) =>
+      new Promise<"dataset" | "images" | null>((resolve) => {
+        let picked: "dataset" | "images" | null = null;
+        const shown = scan.folders.slice(0, 6).map((f) => t("{name}（{n} 张）", { name: f.name, n: f.count }));
+        const list = shown.join(t("、")) + (scan.folders.length > shown.length ? t("等 {n} 个", { n: scan.folders.length }) : "");
+        // 直接放在这个文件夹里（不在子文件夹里）的图，按文件夹分类时不会导入
+        const loose = scan.total - scan.folders.reduce((a, f) => a + f.count, 0);
+        const dlg = modal.confirm({
+          title: t("按文件夹名当类别直接标好？"),
+          width: 520,
+          closable: true,
+          content: (
+            <div>
+              <div>{t("发现子文件夹：{list}", { list })}</div>
+              <div className="muted" style={{ marginTop: 6 }}>
+                {t("选「按文件夹分好类」：每个子文件夹名就是一个类别，里面的图直接标好，不用再一张张标。")}
+              </div>
+              {loose > 0 && (
+                <div className="muted" style={{ marginTop: 6 }}>
+                  {t("另外有 {n} 张图不在子文件夹里，按文件夹分类时不会导入。", { n: loose })}
+                </div>
+              )}
+            </div>
+          ),
+          footer: (
+            <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+              <Button
+                onClick={() => {
+                  picked = "images";
+                  dlg.destroy();
+                }}
+              >
+                {t("只导入图片")}
+              </Button>
+              <Button
+                type="primary"
+                onClick={() => {
+                  picked = "dataset";
+                  dlg.destroy();
+                }}
+              >
+                {t("按文件夹分好类")}
+              </Button>
+            </div>
+          ),
+          afterClose: () => resolve(picked),
+        });
+      }),
+    [modal],
+  );
+
+  /** 导入图片和文件夹。分类项目只导一个文件夹、里面有两个以上带图的子文件夹时，先问要不要按文件夹名当类别 */
+  const importPaths = useCallback(
+    async (paths: string[]) => {
+      if (paths.length === 0 || importing.current) return;
+      if (isClsTask(project.task) && paths.length === 1) {
+        const scan = await api.scanFolder(paths[0]).catch(() => null);
+        if (scan && scan.folders.length >= 2) {
+          const pick = await askClassFolders(scan);
+          if (pick === null) return;
+          if (pick === "dataset") {
+            await importDatasetDir(paths[0]);
+            return;
+          }
+        }
+      }
+      await runImport(paths);
+    },
+    [project.task, askClassFolders, importDatasetDir, runImport],
+  );
+
   // 拖进来的东西分流：视频去抽帧设置，图片和文件夹走普通导入；混在一起时先导图片再弹抽帧
   const handleDrop = useCallback(
     async (paths: string[]) => {
       if (importing.current) return;
       const videos = paths.filter(isVideo);
       const rest = paths.filter((p) => !isVideo(p));
-      if (rest.length) await runImport(rest);
+      if (rest.length) await importPaths(rest);
       if (videos.length) setVideoPaths(videos);
     },
-    [runImport],
+    [importPaths],
   );
+
+  // 首页用照片文件夹新建的项目：打开数据页就把那个文件夹导进来
+  const takePendingImport = useApp((s) => s.takePendingImport);
+  useEffect(() => {
+    const dir = takePendingImport();
+    if (dir) importPaths([dir]);
+    // 只在打开数据页时看一次
+  }, []);
 
   // 从资源管理器拖文件或文件夹进来导入
   useEffect(() => {
@@ -438,42 +569,7 @@ export default function Data({ project }: { project: ProjectInfo }) {
       directory: true,
       title: isClsTask(project.task) ? t("选择分类数据集文件夹（每个类别一个子文件夹）") : t("选择数据集文件夹（YOLO / COCO / VOC）"),
     });
-    if (typeof dir !== "string" || importing.current) return;
-    importing.current = true;
-    importCopy.current = true; // 导入数据集总是复制
-    setProgress({ done: 0, total: 0 });
-    const unlisten = await listen<ImportProgress>("import-progress", (e) => setProgress(e.payload));
-    try {
-      const r = await api.importDataset(dir);
-      await load();
-      await refreshStats();
-      modal.success({
-        title: t("已导入 {format} 数据集", { format: r.format }),
-        width: 520,
-        content: (
-          <div>
-            <div>
-              {t("{images} 张图片：新增 {added}，重复 {dup}；导入 {boxes} 个标注（{format}）", {
-                images: r.images,
-                added: r.added,
-                dup: r.duplicated,
-                boxes: r.boxes,
-                format: r.format,
-              })}
-            </div>
-            {r.labelsAdded.length > 0 && <div className="muted">{t("新增类别：{list}", { list: r.labelsAdded.join(t("、")) })}</div>}
-            {r.keptExisting > 0 && <div className="muted">{t("{n} 张重复图片已有标注，保留原标注", { n: r.keptExisting })}</div>}
-            {r.failed.length > 0 && <div style={{ color: "var(--warn)" }}>{t("{n} 张读取失败", { n: r.failed.length })}</div>}
-          </div>
-        ),
-      });
-    } catch (e) {
-      message.error(errText(e));
-    } finally {
-      unlisten();
-      setProgress(null);
-      importing.current = false;
-    }
+    if (typeof dir === "string") importDatasetDir(dir);
   };
 
   const pickFiles = async () => {
@@ -487,7 +583,7 @@ export default function Data({ project }: { project: ProjectInfo }) {
 
   const pickFolder = async () => {
     const r = await open({ directory: true, multiple: true, title: t("选择图片文件夹（含子文件夹）") });
-    if (r) runImport(Array.isArray(r) ? r : [r]);
+    if (r) importPaths(Array.isArray(r) ? r : [r]);
   };
 
   const pickVideos = async () => {
@@ -657,6 +753,54 @@ export default function Data({ project }: { project: ProjectInfo }) {
 
   const s = project.stats;
   const pct = s.total ? Math.round(((s.labeled + s.reviewed) / s.total) * 100) : 0;
+  // 空项目：不显示一排 0 和筛选，换成一张大的导入卡片
+  const empty = s.total === 0;
+  const datasetLabel = isClsTask(project.task)
+    ? t("导入分类数据集（每个类别一个文件夹）")
+    : project.task === "pose"
+      ? t("导入带标注的数据集（YOLO-pose / COCO 关键点）")
+      : t("导入带标注的数据集（YOLO / COCO / VOC）");
+
+  // 复制到项目 / 只引用原路径：大多数人用默认的复制就行，收进「导入设置」
+  const importSettings = (
+    <Popover
+      trigger="click"
+      placement="bottomRight"
+      title={t("导入设置")}
+      content={
+        <div style={{ maxWidth: 320 }}>
+          <Segmented
+            value={copyMode}
+            onChange={(v) => {
+              setCopyMode(v as string);
+              prefs.set("copyMode", v as string);
+            }}
+            options={[
+              { label: t("复制到项目"), value: "copy" },
+              { label: t("只引用原路径"), value: "ref" },
+            ]}
+          />
+          <div className="dim" style={{ fontSize: 12, marginTop: 8 }}>
+            {t("复制：图片拷进项目文件夹，项目可整体拷走；引用：只记录原路径，不占额外空间")}
+          </div>
+        </div>
+      }
+    >
+      <Button type="link" icon={<SettingOutlined />}>
+        {copyMode === "ref" ? t("导入设置（只引用原路径）") : t("导入设置")}
+      </Button>
+    </Popover>
+  );
+
+  // 下一步提示：按任务说怎么标；每个类别都标够了就改成去训练（门槛和标注页、训练页同一套）
+  const { min } = readyOf(project.task);
+  const ready = allReady(project.task, labelList.map((l) => l.count));
+  const howTo =
+    project.task === "classify"
+      ? t("每张按数字键 1、2… 选类别，自动跳下一张")
+      : project.task === "multilabel"
+        ? t("勾上看到的所有情况")
+        : t("在照片上按住鼠标拖出框（或描轮廓），选类别，Enter 下一张");
 
   return (
     <div className="page">
@@ -670,22 +814,11 @@ export default function Data({ project }: { project: ProjectInfo }) {
           </p>
         </div>
         <div className="row">
-          <Tooltip title={t("复制：图片拷进项目文件夹，项目可整体拷走；引用：只记录原路径，不占额外空间")}>
-            <Segmented
-              value={copyMode}
-              onChange={(v) => {
-                setCopyMode(v as string);
-                prefs.set("copyMode", v as string);
-              }}
-              options={[
-                { label: t("复制到项目"), value: "copy" },
-                { label: t("只引用原路径"), value: "ref" },
-              ]}
-            />
-          </Tooltip>
-          <Button type="primary" icon={<FolderAddOutlined />} onClick={pickFolder}>
-            {t("导入文件夹")}
-          </Button>
+          {!empty && (
+            <Button type="primary" icon={<FolderAddOutlined />} onClick={pickFolder}>
+              {t("导入文件夹")}
+            </Button>
+          )}
           <Dropdown
             trigger={["click"]}
             menu={{
@@ -693,16 +826,7 @@ export default function Data({ project }: { project: ProjectInfo }) {
                 { key: "files", icon: <FileImageOutlined />, label: t("导入图片文件") },
                 { key: "video", icon: <VideoCameraOutlined />, label: t("导入视频（抽帧）") },
                 { key: "stream", icon: <LinkOutlined />, label: t("从视频流抽帧（RTSP / 直播 / 回放）") },
-                {
-                  key: "dataset",
-                  icon: <DatabaseOutlined />,
-                  label:
-                    isClsTask(project.task)
-                      ? t("导入分类数据集（每个类别一个文件夹）")
-                      : project.task === "pose"
-                        ? t("导入带标注的数据集（YOLO-pose / COCO 关键点）")
-                        : t("导入带标注的数据集（YOLO / COCO / VOC）"),
-                },
+                { key: "dataset", icon: <DatabaseOutlined />, label: datasetLabel },
                 ...(isClsTask(project.task) || !xuntongEnabled() ? [] : [{ key: "xuntong", icon: <CloudDownloadOutlined />, label: t("从巡瞳 AI 拉取告警图片") }]),
               ],
               onClick: ({ key }) => {
@@ -718,211 +842,280 @@ export default function Data({ project }: { project: ProjectInfo }) {
               {t("更多导入")} <DownOutlined />
             </Button>
           </Dropdown>
-          <Tooltip title={s.labeled + s.reviewed === 0 ? t("还没有已标注的图片") : undefined}>
-            <Button icon={<ExportOutlined />} disabled={s.labeled + s.reviewed === 0} onClick={() => setShowExport(true)}>
-              {t("导出数据集")}
-            </Button>
-          </Tooltip>
-          <Dropdown
-            trigger={["click"]}
-            disabled={s.total === 0}
-            menu={{
-              items: [
-                {
-                  key: "last",
-                  icon: <RollbackOutlined />,
-                  label: last ? t("撤销上次导入（{n} 张）", { n: last.count }) : t("撤销上次导入"),
-                  disabled: !last,
-                },
-                { key: "versions", icon: <HistoryOutlined />, label: t("数据集版本（保存快照、对比、恢复）") },
-                { key: "quality", icon: <EyeInvisibleOutlined />, label: t("图片质量筛查（模糊、过暗、过曝）") },
-                { key: "pick", icon: <AimOutlined />, label: t("挑选最值得标的图（用模型）") },
-                { key: "collab", icon: <TeamOutlined />, label: t("多人协作（分包、合并回来）") },
-                // 检测、分割、关键点项目：按每张图标过的类别生成多标签分类项目
-                ...(isClsTask(project.task) ? [] : [{ key: "convert", icon: <SwapOutlined />, label: t("转成多标签分类项目") }]),
-                { key: "select", icon: <CheckSquareOutlined />, label: t("批量选择") },
-                { type: "divider" },
-                { key: "all", icon: <ClearOutlined />, label: t("清空全部图片（{n} 张）", { n: s.total }), danger: true },
-              ],
-              onClick: ({ key }) => {
-                if (key === "last" && last) confirmDelete(t("撤销上次导入，删除这 {n} 张图片？", { n: last.count }), "last");
-                if (key === "versions") setShowVersions(true);
-                if (key === "quality") setShowQuality(true);
-                if (key === "pick") setShowPick(true);
-                if (key === "collab") setShowCollab(true);
-                if (key === "convert") setShowConvert(true);
-                if (key === "select") {
-                  setSelecting(true);
-                  setSelected(new Set());
-                  anchor.current = null;
-                }
-                if (key === "all") confirmDelete(t("清空项目里全部 {n} 张图片？", { n: s.total }), "all");
-              },
-            }}
-          >
-            <Button>
-              {t("管理")} <DownOutlined />
-            </Button>
-          </Dropdown>
-        </div>
-      </div>
-
-      {s.total > 0 && s.labeled + s.reviewed === 0 && (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={t("下一步：去标注")}
-          action={
-            <Button size="small" type="primary" onClick={() => setAppPage("annotate")}>
-              {t("开始标注")}
-            </Button>
-          }
-        />
-      )}
-
-      <div className="cards" style={{ gridTemplateColumns: "repeat(4, 1fr)", marginBottom: 14 }}>
-        <div className="card">
-          <div className="muted">{t("标注进度")}</div>
-          <div className="kpi">{pct}%</div>
-          <Progress percent={pct} showInfo={false} size="small" />
-        </div>
-        {/* 点统计卡片切换到对应的筛选，再点一下回到全部 */}
-        {[
-          { label: t("未标注"), n: s.todo, f: "todo" },
-          { label: review ? t("待审核") : t("已标注"), n: review ? s.labeled : s.labeled + s.reviewed, f: review ? "labeled" : "done" },
-          review ? { label: t("已通过"), n: s.reviewed, f: "reviewed" } : { label: t("已跳过"), n: s.skipped, f: "skipped" },
-        ].map((c) => (
-          <div
-            key={c.f}
-            className="card click"
-            style={{ borderColor: filter === c.f ? "var(--accent)" : undefined }}
-            onClick={() => switchFilter(filter === c.f ? "all" : c.f)}
-          >
-            <div className="muted">{c.label}</div>
-            <div className="kpi">{c.n}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="row" style={{ marginBottom: 12, justifyContent: "space-between" }}>
-        <div className="row" style={{ gap: 8 }}>
-          <Segmented value={filter} options={review ? FILTERS : SOLO_FILTERS} onChange={(v) => switchFilter(v as string)} />
-          <Select
-            style={{ minWidth: 160 }}
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder={t("全部类别")}
-            value={labelFilter ?? undefined}
-            onChange={(v) => {
-              setLabelFilter(v ?? null);
-              setPage(1);
-            }}
-            options={[
-              ...labelList.map((l) => ({ value: l.id, label: l.name })),
-              { value: -2, label: t("有预标注还没确认的") },
-              { value: -1, label: t("没有任何标注的") },
-            ]}
-          />
-          <Select
-            style={{ minWidth: 200 }}
-            allowClear
-            placeholder={t("全部导入批次")}
-            value={batchFilter ?? undefined}
-            onChange={(v) => {
-              setBatchFilter(v ?? null);
-              setPage(1);
-            }}
-            options={batches.map((b) => ({ value: b.batch, label: t("{time} 导入的 {n} 张", { time: fmtTime(b.createdAt), n: b.count }) }))}
-          />
-          {(labelFilter != null || batchFilter != null) && total > 0 && !selecting && (
-            <Button size="small" type="primary" onClick={annotateFiltered}>
-              {t("去标注这批（{n} 张）", { n: total })}
-            </Button>
+          {!empty && (
+            <Tooltip title={s.labeled + s.reviewed === 0 ? t("还没有已标注的图片") : undefined}>
+              <Button icon={<ExportOutlined />} disabled={s.labeled + s.reviewed === 0} onClick={() => setShowExport(true)}>
+                {t("导出数据集")}
+              </Button>
+            </Tooltip>
           )}
-        </div>
-        {selecting ? (
-          <div className="row" style={{ gap: 8 }}>
-            <span>{t("已选 {n} 张", { n: selected.size })}</span>
-            <Button size="small" onClick={() => setSelected(new Set([...selected, ...items.map((i) => i.id)]))}>
-              {t("全选本页")}
-            </Button>
-            {total > items.length && (
-              <Button size="small" onClick={selectAll}>
-                {t("选中全部 {n} 张", { n: total })}
-              </Button>
-            )}
-            <Button size="small" onClick={() => setSelected(new Set())}>
-              {t("清除选择")}
-            </Button>
-            <Button size="small" disabled={selected.size === 0 || batchBusy} onClick={() => batchStatus("skipped")}>
-              {t("设为跳过")}
-            </Button>
-            <Tooltip title={t("已有标注的图会恢复成已标注")}>
-              <Button size="small" disabled={selected.size === 0 || batchBusy} onClick={() => batchStatus("todo")}>
-                {t("恢复未标注")}
-              </Button>
-            </Tooltip>
-            <Button
-              size="small"
-              disabled={selected.size === 0}
-              onClick={() => annotateQueue([...selected].sort((a, b) => a - b), t("选中的图"))}
-            >
-              {t("去标注")}
-            </Button>
-            <Tooltip title={t("把选中的图的原图复制到一个文件夹（不带标注）")}>
-              <Button size="small" disabled={selected.size === 0 || batchBusy} onClick={exportSelected}>
-                {t("导出图片")}
-              </Button>
-            </Tooltip>
+          {!empty && (
             <Dropdown
               trigger={["click"]}
-              disabled={selected.size === 0 || batchBusy}
+              disabled={s.total === 0}
               menu={{
-                items: (Object.keys(SPLIT_NAMES) as SplitTo[]).map((k) => ({
-                  key: k,
-                  label: { train: t("移到训练集"), val: t("移到验证集"), test: t("移到测试集") }[k],
-                })),
-                onClick: ({ key }) => batchSplit(key as SplitTo),
+                items: [
+                  {
+                    key: "last",
+                    icon: <RollbackOutlined />,
+                    label: last ? t("撤销上次导入（{n} 张）", { n: last.count }) : t("撤销上次导入"),
+                    disabled: !last,
+                  },
+                  { key: "versions", icon: <HistoryOutlined />, label: t("数据集版本（保存快照、对比、恢复）") },
+                  { key: "quality", icon: <EyeInvisibleOutlined />, label: t("图片质量筛查（模糊、过暗、过曝）") },
+                  { key: "pick", icon: <AimOutlined />, label: t("挑选最值得标的图（用模型）") },
+                  { key: "collab", icon: <TeamOutlined />, label: t("多人协作（分包、合并回来）") },
+                  // 检测、分割、关键点项目：按每张图标过的类别生成多标签分类项目
+                  ...(isClsTask(project.task) ? [] : [{ key: "convert", icon: <SwapOutlined />, label: t("转成多标签分类项目") }]),
+                  { key: "select", icon: <CheckSquareOutlined />, label: t("批量选择") },
+                  { type: "divider" },
+                  { key: "all", icon: <ClearOutlined />, label: t("清空全部图片（{n} 张）", { n: s.total }), danger: true },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "last" && last) confirmDelete(t("撤销上次导入，删除这 {n} 张图片？", { n: last.count }), "last");
+                  if (key === "versions") setShowVersions(true);
+                  if (key === "quality") setShowQuality(true);
+                  if (key === "pick") setShowPick(true);
+                  if (key === "collab") setShowCollab(true);
+                  if (key === "convert") setShowConvert(true);
+                  if (key === "select") {
+                    setSelecting(true);
+                    setSelected(new Set());
+                    anchor.current = null;
+                  }
+                  if (key === "all") confirmDelete(t("清空项目里全部 {n} 张图片？", { n: s.total }), "all");
+                },
               }}
             >
-              <Button size="small">
-                {t("划分")} <DownOutlined />
+              <Button>
+                {t("管理")} <DownOutlined />
               </Button>
             </Dropdown>
-            <Button
-              size="small"
-              danger
-              type="primary"
-              disabled={selected.size === 0}
-              onClick={() => confirmDelete(t("删除选中的 {n} 张图片？", { n: selected.size }), "ids", [...selected])}
-            >
-              {t("删除")}
-            </Button>
-            <Button size="small" onClick={() => setSelecting(false)}>
-              {t("完成")}
-            </Button>
-          </div>
-        ) : (
-          <span className="dim">{t("也可以直接把图片或文件夹拖进窗口")}</span>
-        )}
-      </div>
-      {selecting && (
-        <div className="dim" style={{ fontSize: 12, marginTop: -6, marginBottom: 10 }}>
-          {t("按住 Shift 点可以连着选一段")}
+          )}
+          {!empty && importSettings}
         </div>
+      </div>
+
+      {!empty &&
+        labelsLoaded &&
+        (labelList.length === 0 ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={t("下一步：先添加类别，再开始标注")}
+            description={howTo}
+            action={
+              <Button size="small" type="primary" onClick={() => setAppPage("annotate")}>
+                {t("去添加类别")}
+              </Button>
+            }
+          />
+        ) : ready ? (
+          <Alert
+            type="success"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={t("每个类别都标够了，可以训练了")}
+            description={t("继续标会更准；也可以先训一版，再用模型预标注剩下的图")}
+            action={
+              <Button size="small" type="primary" onClick={() => setAppPage("train")}>
+                {t("去训练")}
+              </Button>
+            }
+          />
+        ) : (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={t("下一步：去标注")}
+            description={
+              <>
+                <div>{howTo}</div>
+                <div className="muted">
+                  {isClsTask(project.task)
+                    ? t("每个类别标到 {min} 张就可以训练", { min })
+                    : t("每个类别标到 {min} 个就可以训练", { min })}
+                </div>
+              </>
+            }
+            action={
+              <Button size="small" type="primary" onClick={() => setAppPage("annotate")}>
+                {t("开始标注")}
+              </Button>
+            }
+          />
+        ))}
+
+      {!empty && (
+        <>
+          <div className="cards" style={{ gridTemplateColumns: "repeat(4, 1fr)", marginBottom: 14 }}>
+            <div className="card">
+              <div className="muted">{t("标注进度")}</div>
+              <div className="kpi">{pct}%</div>
+              <Progress percent={pct} showInfo={false} size="small" />
+            </div>
+            {/* 点统计卡片切换到对应的筛选，再点一下回到全部 */}
+            {[
+              { label: t("未标注"), n: s.todo, f: "todo" },
+              { label: review ? t("待审核") : t("已标注"), n: review ? s.labeled : s.labeled + s.reviewed, f: review ? "labeled" : "done" },
+              review ? { label: t("已通过"), n: s.reviewed, f: "reviewed" } : { label: t("已跳过"), n: s.skipped, f: "skipped" },
+            ].map((c) => (
+              <div
+                key={c.f}
+                className="card click"
+                style={{ borderColor: filter === c.f ? "var(--accent)" : undefined }}
+                onClick={() => switchFilter(filter === c.f ? "all" : c.f)}
+              >
+                <div className="muted">{c.label}</div>
+                <div className="kpi">{c.n}</div>
+              </div>
+            ))}
+          </div>
+    
+          <div className="row" style={{ marginBottom: 12, justifyContent: "space-between" }}>
+            <div className="row" style={{ gap: 8 }}>
+              <Segmented value={filter} options={review ? FILTERS : SOLO_FILTERS} onChange={(v) => switchFilter(v as string)} />
+              <Select
+                style={{ minWidth: 160 }}
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder={t("全部类别")}
+                value={labelFilter ?? undefined}
+                onChange={(v) => {
+                  setLabelFilter(v ?? null);
+                  setPage(1);
+                }}
+                options={[
+                  ...labelList.map((l) => ({ value: l.id, label: l.name })),
+                  { value: -2, label: t("有预标注还没确认的") },
+                  { value: -1, label: t("没有任何标注的") },
+                ]}
+              />
+              <Select
+                style={{ minWidth: 200 }}
+                allowClear
+                placeholder={t("全部导入批次")}
+                value={batchFilter ?? undefined}
+                onChange={(v) => {
+                  setBatchFilter(v ?? null);
+                  setPage(1);
+                }}
+                options={batches.map((b) => ({ value: b.batch, label: t("{time} 导入的 {n} 张", { time: fmtTime(b.createdAt), n: b.count }) }))}
+              />
+              {(labelFilter != null || batchFilter != null) && total > 0 && !selecting && (
+                <Button size="small" type="primary" onClick={annotateFiltered}>
+                  {t("去标注这批（{n} 张）", { n: total })}
+                </Button>
+              )}
+            </div>
+            {selecting ? (
+              <div className="row" style={{ gap: 8 }}>
+                <span>{t("已选 {n} 张", { n: selected.size })}</span>
+                <Button size="small" onClick={() => setSelected(new Set([...selected, ...items.map((i) => i.id)]))}>
+                  {t("全选本页")}
+                </Button>
+                {total > items.length && (
+                  <Button size="small" onClick={selectAll}>
+                    {t("选中全部 {n} 张", { n: total })}
+                  </Button>
+                )}
+                <Button size="small" onClick={() => setSelected(new Set())}>
+                  {t("清除选择")}
+                </Button>
+                <Button size="small" disabled={selected.size === 0 || batchBusy} onClick={() => batchStatus("skipped")}>
+                  {t("设为跳过")}
+                </Button>
+                <Tooltip title={t("已有标注的图会恢复成已标注")}>
+                  <Button size="small" disabled={selected.size === 0 || batchBusy} onClick={() => batchStatus("todo")}>
+                    {t("恢复未标注")}
+                  </Button>
+                </Tooltip>
+                <Button
+                  size="small"
+                  disabled={selected.size === 0}
+                  onClick={() => annotateQueue([...selected].sort((a, b) => a - b), t("选中的图"))}
+                >
+                  {t("去标注")}
+                </Button>
+                <Tooltip title={t("把选中的图的原图复制到一个文件夹（不带标注）")}>
+                  <Button size="small" disabled={selected.size === 0 || batchBusy} onClick={exportSelected}>
+                    {t("导出图片")}
+                  </Button>
+                </Tooltip>
+                <Dropdown
+                  trigger={["click"]}
+                  disabled={selected.size === 0 || batchBusy}
+                  menu={{
+                    items: (Object.keys(SPLIT_NAMES) as SplitTo[]).map((k) => ({
+                      key: k,
+                      label: { train: t("移到训练集"), val: t("移到验证集"), test: t("移到测试集") }[k],
+                    })),
+                    onClick: ({ key }) => batchSplit(key as SplitTo),
+                  }}
+                >
+                  <Button size="small">
+                    {t("划分")} <DownOutlined />
+                  </Button>
+                </Dropdown>
+                <Button
+                  size="small"
+                  danger
+                  type="primary"
+                  disabled={selected.size === 0}
+                  onClick={() => confirmDelete(t("删除选中的 {n} 张图片？", { n: selected.size }), "ids", [...selected])}
+                >
+                  {t("删除")}
+                </Button>
+                <Button size="small" onClick={() => setSelecting(false)}>
+                  {t("完成")}
+                </Button>
+              </div>
+            ) : (
+              <span className="dim">{t("也可以直接把图片或文件夹拖进窗口")}</span>
+            )}
+          </div>
+          {selecting && (
+            <div className="dim" style={{ fontSize: 12, marginTop: -6, marginBottom: 10 }}>
+              {t("按住 Shift 点可以连着选一段")}
+            </div>
+          )}
+        </>
       )}
 
-      {items.length === 0 ? (
+      {empty ? (
+        <div className="card" style={{ padding: "40px 24px", textAlign: "center" }}>
+          <FolderAddOutlined style={{ fontSize: 40, color: "var(--accent)" }} />
+          <h2 style={{ margin: "12px 0 4px" }}>{t("先把要标的图片导进来")}</h2>
+          <div className="muted" style={{ marginBottom: 20 }}>
+            {t("也可以直接把文件夹拖进来")}
+          </div>
+          <div className="row" style={{ justifyContent: "center", gap: 8 }}>
+            <Button type="primary" size="large" icon={<FolderAddOutlined />} onClick={pickFolder}>
+              {t("导入文件夹")}
+            </Button>
+            <Button size="large" icon={<FileImageOutlined />} onClick={pickFiles}>
+              {t("导入图片文件")}
+            </Button>
+            <Button size="large" icon={<VideoCameraOutlined />} onClick={pickVideos}>
+              {t("导入视频（抽帧）")}
+            </Button>
+            <Button size="large" icon={<DatabaseOutlined />} onClick={pickDataset}>
+              {isClsTask(project.task) ? t("已经按类别分好的文件夹") : datasetLabel}
+            </Button>
+          </div>
+          {isClsTask(project.task) && (
+            <div className="dim" style={{ fontSize: 12, marginTop: 12 }}>
+              {t("照片已经按类别放在不同子文件夹里（比如 合格/、不合格/）：选「已经按类别分好的文件夹」，文件夹名就是类别，不用再标")}
+            </div>
+          )}
+          <div style={{ marginTop: 12 }}>{importSettings}</div>
+        </div>
+      ) : items.length === 0 ? (
         <div className="card" style={{ padding: 48 }}>
-          <Empty description={s.total === 0 ? t("还没有图片，导入一些开始吧") : t("没有符合条件的图片")}>
-            {s.total === 0 && (
-              <Button type="primary" onClick={pickFolder}>
-                {t("导入文件夹")}
-              </Button>
-            )}
-          </Empty>
+          <Empty description={t("没有符合条件的图片")} />
         </div>
       ) : (
         <>

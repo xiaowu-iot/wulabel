@@ -11,6 +11,9 @@
 
 首次运行会自动创建 Python 环境并安装 onnxruntime、opencv、numpy（约 100MB，使用清华镜像）。之后直接启动。
 
+- Linux 上提示创建 Python 环境失败（ensurepip 不可用）：先执行 `sudo apt install python3-venv`，再重新运行。
+- 想换下载源：设置环境变量 `PIP_INDEX_URL`，比如 `PIP_INDEX_URL=https://pypi.org/simple sh run.sh`（Windows 先 `set PIP_INDEX_URL=https://pypi.org/simple` 再运行 `run.bat`）。
+
 有 NVIDIA 显卡想用 GPU 推理：把 `requirements.txt` 里的 `onnxruntime` 换成 `onnxruntime-gpu`，删除 `venv` 文件夹后重新运行。
 
 ## 配置 config.json
@@ -83,11 +86,65 @@ Webhook 开启 `with_image` 时，会多一个 `image_base64` 字段（带框的
 | `GET /health` | 服务状态、各路视频是否在线 |
 | `GET /alerts?limit=50` | 最近的告警 |
 | `GET /alerts/20261101/xxx.jpg` | 告警截图 |
-| `POST /predict?conf=0.4` | 上传一张图片（请求体直接放图片文件，或 JSON `{"image": "base64"}`），返回检测结果 |
+| `POST /predict?conf=0.4` | 上传一张图片（请求体直接放图片文件、JSON `{"image": "base64"}`，或表单字段 `image` / `file`），返回检测结果。不带 `conf` 时用 `alert.min_score` |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## 接进自己的系统、小程序、App
+
+只当识别接口用的话，`streams` 可以留空（`[]`），启动后直接调 `POST /predict`。其他电脑访问时，把 `127.0.0.1` 换成这台电脑的局域网 IP（Windows 用 `ipconfig` 查，Linux 用 `ip addr`），防火墙放行端口（默认 8090）。
+
+图片有三种传法，选顺手的：
+
+- 请求体直接放图片文件（`Content-Type: image/jpeg`）
+- 表单上传（`multipart/form-data`），字段名 `image` 或 `file`：网页的 FormData、Python requests 的 `files=`、小程序的 `wx.uploadFile` 都是这种
+- JSON：`{"image": "图片的 base64"}`
+
+`conf` 是置信度阈值，分数低于它的结果不返回；不带时用 `config.json` 里 `alert.min_score`。
+
+返回示例（检测模型；其他模型的字段见上面「不同模型的结果」）：
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "未戴安全帽", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] },
+    { "label": "安全帽", "score": 0.87, "box": [1204.0, 198.6, 88.1, 104.2] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` 是 [左上角 x, 左上角 y, 宽, 高]，原图像素；`ms` 是这次识别用的毫秒数。什么都没识别到时 `detections` 是空数组。出错时返回 400 和 `{"error": "原因"}`。
+
+Python：
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+网页 JavaScript（已允许跨域，网页可以直接调）：
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+注意：
+
+- **微信小程序**只能请求在小程序后台配置过的 HTTPS 域名，不能直接连这台电脑的 IP。做法是小程序把图片传给你自己的 HTTPS 后端，后端再转发到这里的 `/predict`，把结果返回给小程序。App 也建议这样走自己的后端。
+- 接口**没有登录验证**，谁能连上谁就能用。只在内网用，不要直接暴露到公网；要给外网用，放在你自己的后端后面，由后端做鉴权。
 
 ## 文件夹模式
 

@@ -51,6 +51,10 @@ interface AppStore {
   /** 带着训练记录去训练 / 评估 / 部署页 */
   openRun: (id: number, page: PageKey) => void;
   takeFocusRun: () => number | null;
+  /** 新建项目后数据页要自动导入的文件夹（首页「打开项目」选到照片文件夹时） */
+  pendingImport: string | null;
+  setPendingImport: (dir: string | null) => void;
+  takePendingImport: () => string | null;
   refreshStats: () => Promise<void>;
   team: TeamState;
   setTeam: (t: Partial<TeamState>) => void;
@@ -84,6 +88,13 @@ export const useApp = create<AppStore>((set, get) => ({
     const id = get().focusRunId;
     set({ focusRunId: null });
     return id;
+  },
+  pendingImport: null,
+  setPendingImport: (pendingImport) => set({ pendingImport }),
+  takePendingImport: () => {
+    const dir = get().pendingImport;
+    set({ pendingImport: null });
+    return dir;
   },
   setProject: (project) => set({ project, page: project ? "data" : "home", queue: null, focusRunId: null }),
   setPage: (page) => set({ page }),

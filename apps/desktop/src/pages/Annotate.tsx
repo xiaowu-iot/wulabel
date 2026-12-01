@@ -52,6 +52,8 @@ import AnnotCanvas, { Box, Poly, RectXYWH, Tool } from "../components/AnnotCanva
 import AiRulesDrawer from "../components/AiRulesDrawer";
 import { t } from "../i18n";
 import { xuntongEnabled } from "../features";
+import { allReady, readyOf } from "../trainReady";
+import { isPoor, metricNames, rateMetric } from "./Train";
 
 const PALETTE = ["#3d8bfd", "#e5534b", "#2fb67c", "#e7a33e", "#9b7bf2", "#14b8a6", "#f472b6", "#a3e635", "#f97316", "#60a5fa"];
 const FILTERS = [
@@ -220,6 +222,8 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   const drawTool: Tool = isSeg ? "polygon" : "rect";
 
   const [labels, setLabels] = useState<Label[]>([]);
+  // 类别读到了没有（没读到前别闪「先添加类别」的卡片）
+  const [labelsReady, setLabelsReady] = useState(false);
   const [curLabel, setCurLabel] = useState<number | null>(null);
   const [filter, setFilter] = useState(queue ? "queue" : "all");
   // 那一批被退出了（比如去看一张不在批里的图），筛选回到「全部」
@@ -419,6 +423,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   const loadLabels = useCallback(async () => {
     const ls = await api.listLabels();
     setLabels(ls);
+    setLabelsReady(true);
     setCurLabel((cur) => (cur != null && ls.some((l) => l.id === cur) ? cur : ls[0]?.id ?? null));
   }, []);
 
@@ -434,17 +439,23 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
     loadTemplate().catch((e) => message.error(errText(e)));
   }, [loadTemplate, message]);
 
+  /** 加一个类别并选中它，成功返回新类别 */
+  const addNamedLabel = async (name: string): Promise<Label | null> => {
+    try {
+      const l = await api.addLabel(name, PALETTE[labels.length % PALETTE.length]);
+      await loadLabels();
+      setCurLabel(l.id);
+      return l;
+    } catch (e) {
+      message.error(errText(e));
+      return null;
+    }
+  };
+
   const addLabel = async () => {
     const name = newLabel.trim();
     if (!name) return;
-    try {
-      const l = await api.addLabel(name, PALETTE[labels.length % PALETTE.length]);
-      setNewLabel("");
-      await loadLabels();
-      setCurLabel(l.id);
-    } catch (e) {
-      message.error(errText(e));
-    }
+    if (await addNamedLabel(name)) setNewLabel("");
   };
 
   const saveLabelEdit = async () => {
@@ -517,7 +528,8 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
     });
   };
 
-  /** 选类别：分类项目直接给整图打这个类别；其他任务同时把选中的目标改成这个类别 */
+  /** 选类别：分类项目直接给整图打这个类别；其他任务在选择工具（V）下同时把选中的目标改成这个类别。
+   *  画框 / 智能选取时选类别只是换下一个要画的类别，不改刚画好的框 */
   const pickLabel = (id: number) => {
     setCurLabel(id);
     if (multi) {
@@ -531,6 +543,11 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
       return;
     }
     if (!selected) return;
+    if (tool !== "select") {
+      // 刚画好的框还选中着：取消选中，免得看着像改了它（正在点关键点时不动）
+      if (!placing) setSelected(null);
+      return;
+    }
     const relabel = <T extends { key: string; labelId: number | null }>(arr: T[]) =>
       arr.map((x) => (x.key === selected ? { ...x, labelId: id, source: "manual", score: null } : x));
     if (boxesRef.current.some((x) => x.key === selected && x.labelId !== id)) commit(relabel(boxesRef.current));
@@ -841,8 +858,44 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
     const m = metaRef.current;
     if (!m) return;
     // 分类项目每张图要有一个类别，没有「没有目标」这回事
+    if (multi && !tags.length) {
+      // 没问题的图也要有类别：项目里还没有「正常」之类的类别就给个一键添加
+      const okWords = ["正常", "合格", "全新", "normal", "ok", "good", t("正常"), t("合格"), t("全新")].map((w) => w.toLowerCase());
+      const hasOk = labels.some((l) => {
+        const n = l.name.trim().toLowerCase();
+        // 中文按包含算（「正常品」也算，「不合格」不算），英文要整个词一样（免得 broken 里的 ok 也算）
+        return okWords.some((w) => n === w || (/[^\x00-\x7f]/.test(w) && n.includes(w) && !n.includes("不" + w) && !n.includes("非" + w)));
+      });
+      const key = "need-tag";
+      message.open({
+        key,
+        type: "warning",
+        duration: 6,
+        content: (
+          <span>
+            {t("每张图至少要有一个类别。没问题的图加一个「正常」类别来标，别跳过")}
+            {!hasOk && canEditLabels && (
+              <a
+                style={{ marginLeft: 8 }}
+                onClick={async () => {
+                  message.destroy(key);
+                  const l = await addNamedLabel(t("正常"));
+                  if (l && metaRef.current?.id === m.id) {
+                    toggleTag(l.id);
+                    message.success(t("已添加「正常」类别，并勾在这张图上"));
+                  }
+                }}
+              >
+                {t("添加「正常」类别")}
+              </a>
+            )}
+          </span>
+        ),
+      });
+      return;
+    }
     if (isCls && !tag) {
-      message.warning(t("先选一个类别，或按 X 跳过这张"));
+      message.warning(t("先选一个类别；模糊、无关的图按 X 不要这张"));
       return;
     }
     if (objects.length === 0 && !tag) {
@@ -883,7 +936,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
 
   const needLabel = () => {
     if (curLabel == null) {
-      message.warning(t("先在右侧添加一个类别"));
+      message.warning(t("先添加要找的东西（类别）"));
       return true;
     }
     return false;
@@ -1055,10 +1108,13 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
         // 只列和项目任务对得上的模型
         const ok = rs.filter((r) => r.hasWeights);
         setModels(ok);
-        setModelId(ok[0]?.id ?? null);
+        // 默认用训练完成、指标最高的那个；效果很差的排在后面
+        const score = (r: RunInfo) => (isPoor(task, r.bestMap50) ? 0 : 2) + (r.status === "done" ? 1 : 0);
+        const best = [...ok].sort((a, b) => score(b) - score(a) || (b.bestMap50 ?? -1) - (a.bestMap50 ?? -1))[0];
+        setModelId(best?.id ?? null);
       })
       .catch(() => {});
-  }, []);
+  }, [task]);
 
   // 切到巡瞳 AI 时拉一次可用模型
   useEffect(() => {
@@ -1175,7 +1231,11 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   const predictCurrent = async () => {
     const m = metaRef.current;
     if (!m || predicting) return;
-    if (aiSrc === "model" && modelId == null) return;
+    if (aiSrc === "model" && modelId == null) {
+      // 按 P 没反应会让人以为坏了：说一下要先训练
+      if (aiAllowed) message.info(t("还没有训练好的模型。先标一些图，去「训练」页训练一个，就能按 P 让它帮你标"));
+      return;
+    }
     if (aiSrc === "ai" && !aiModel) return;
     setPredicting(true);
     setAssistLog("");
@@ -1602,18 +1662,6 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
   const selPose = poses.find((p) => p.key === selected) ?? null;
   const placingPose = placing ? poses.find((p) => p.key === placing.key) : null;
   const toolLabel = isSeg ? t("画多边形轮廓 (R)") : isPose ? t("画目标框，再逐个点关键点 (R)") : t("画矩形框 (R)");
-  const enterHint = review ? t("Enter 审核通过") : t("Enter 完成并下一张");
-  const hint = multi
-    ? t("1–9 勾选类别（可以多选） · A/D 翻图 · {enter} · Del 清除类别 · P 模型预测 · Ctrl+D 沿用上一张 · ? 全部快捷键", { enter: enterHint })
-    : isCls
-    ? t("1–9 选类别{auto} · A/D 翻图 · {enter} · Del 清除类别 · P 模型预测 · Ctrl+D 沿用上一张 · ? 全部快捷键", {
-        auto: autoNext ? t("（选完自动下一张）") : "",
-        enter: enterHint,
-      })
-    : t("{draw} · S 智能选取 · V 选择 · 1–9 切换类别 · Del 删除 · A/D 翻图 · {enter} · P 预标注 · 滚轮缩放 · 空格或右键拖动 · H 隐藏类别名 · ? 全部快捷键", {
-        enter: enterHint,
-        draw: isSeg ? t("R 画轮廓（逐点点击，双击或 Enter 闭合，退格撤点）") : isPose ? t("R 画目标框后逐个点关键点") : t("R 画框"),
-      });
   // 点名要加粗，先整句翻译再从 {name} 处分开
   const placeText = t("点击 {name}（{n}/{total}） · Shift+点击 = 被遮挡 · N 跳过 · 退格 回退 · Esc 结束", {
     n: (placing?.idx ?? 0) + 1,
@@ -1635,6 +1683,37 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
     ...(collab ? [{ label: t("被打回"), value: "rejected" }] : []),
   ];
   const canPredict = aiSrc === "model" ? modelId != null : aiSrc === "ai" ? !!aiModel && !aiError : labels.length > 0;
+
+  // 底部提示：按当前状态只说下一步做什么，全部快捷键收进「?」
+  const enterGo = review ? (isAnnotator ? t("按 Enter 提交") : t("按 Enter 审核通过")) : t("按 Enter 下一张");
+  // 有能用的模型时才提 P
+  const orP = aiAllowed && canPredict ? t("；也可以按 P 让 AI 先标") : "";
+  const hint =
+    labels.length === 0
+      ? isCls
+        ? t("先添加要分的类别，再开始标")
+        : t("先添加要找的东西（类别），再开始标")
+      : multi
+        ? tags.length
+          ? t("勾好了就{enter}；再按一次数字可以取消", { enter: enterGo })
+          : t("按 1–9 勾选这张图有的类别（可以多选），勾好了{enter}", { enter: enterGo }) + orP
+        : isCls
+          ? tag
+            ? t("这张是「{name}」，{enter}；选错了直接按别的数字", { name: nameOf(tag.labelId), enter: enterGo })
+            : (autoNext ? t("按 1–9 选这张图的类别，选完自动下一张") : t("按 1–9 选这张图的类别，再{enter}", { enter: enterGo })) + orP
+          : objects.length
+            ? t("都标好了就{enter}；要改某个的类别，按 V 点选它，再按 1–9", { enter: enterGo })
+            : t("{draw}；这张没有目标就{enter}", {
+                draw: isSeg
+                  ? t("按 R 沿目标边缘逐点点击（双击闭合），或按 S 点一下自动选出")
+                  : isPose
+                    ? t("按 R 框住目标，再按提示逐个点关键点")
+                    : t("按 R 在图上拖一个框，把目标框住"),
+                enter: enterGo,
+              }) + orP;
+  // 够不够训练：每个类别标到最低线就提示可以先训练一版
+  const ready = readyOf(task);
+  const canTrain = !remote && allReady(task, labels.map((l) => l.count));
 
   const startStripResize = (e: { clientY: number; preventDefault: () => void }) => {
     e.preventDefault();
@@ -1925,6 +2004,45 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
         ) : (
           ids?.length === 0 && <Empty description={t("没有符合筛选条件的图片")} />
         )}
+        {labelsReady && labels.length === 0 && canEditLabels && (
+          // 还没有类别：先在画布中间加，比去右边找输入框直观
+          <div
+            className="card"
+            style={{
+              position: "absolute",
+              left: "50%",
+              top: "50%",
+              transform: "translate(-50%, -50%)",
+              width: 360,
+              maxWidth: "calc(100% - 32px)",
+              zIndex: 6,
+              boxShadow: "0 6px 24px rgba(0, 0, 0, .3)",
+            }}
+          >
+            <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>
+              {isCls ? t("第一步：添加要分的类别") : t("第一步：添加要找的东西（类别）")}
+            </div>
+            <div className="dim" style={{ fontSize: 12, marginBottom: 10 }}>
+              {t("例如：{names}", {
+                names: multi ? t("正常、划痕、缺配件") : isCls ? t("合格、不合格") : isPose ? t("人") : t("划痕、凹坑"),
+              })}
+              {isCls && !multi && <div>{t("分类至少要两个类别，好的图也要有一类")}</div>}
+            </div>
+            <Space.Compact style={{ width: "100%" }}>
+              <Input
+                autoFocus
+                placeholder={t("类别名，回车添加")}
+                value={newLabel}
+                maxLength={40}
+                onChange={(e) => setNewLabel(e.target.value)}
+                onPressEnter={addLabel}
+              />
+              <Button type="primary" icon={<PlusOutlined />} onClick={addLabel}>
+                {t("添加")}
+              </Button>
+            </Space.Compact>
+          </div>
+        )}
         {placing && placingPose && template && (
           <div className="place-hint">
             {placeText[0]}
@@ -1943,7 +2061,13 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
                 : t("点击目标自动选出轮廓 · 也可以拖动框选 · Shift+点击排除区域")}
           </div>
         )}
-        <div className="annot-hint">{hint}</div>
+        <div className="annot-hint">
+          {hint}
+          {" · "}
+          <a style={{ pointerEvents: "auto" }} onClick={() => setKeysOpen(true)}>
+            {t("? 全部快捷键")}
+          </a>
+        </div>
       </div>
 
       <Modal title={t("快捷键")} open={keysOpen} onCancel={() => setKeysOpen(false)} footer={null} width={560}>
@@ -1956,7 +2080,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
                 ["D / →", t("下一张")],
                 ["Shift + D / Shift + →", t("下一张未标注")],
                 ["Enter", review ? t("审核通过（并跳到下一张）") : t("完成并下一张（没有目标的图记为负样本）")],
-                ["X", t("跳过（不参与训练）")],
+                ["X", t("不要这张（模糊、无关，不参与训练）")],
                 ["P", t("用选中的模型预测当前图")],
                 ["Ctrl + D", t("沿用上一张的标注")],
               ],
@@ -1971,7 +2095,7 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
                     ["V", t("选择、移动、调整大小")],
                     ["R", isSeg ? t("画多边形轮廓：逐点点击，双击或 Enter 闭合，退格撤一个点") : isPose ? t("画目标框，再逐个点关键点") : t("画矩形框")],
                     ["S", t("智能选取（SAM）：点一下出轮廓，Enter 确认、Esc 清除、退格撤点")],
-                    ["1–9", t("切换当前类别（选中框时改它的类别）")],
+                    ["1–9", t("切换要画的类别（按 V 选中框后按，改它的类别）")],
                     [t("Del / 退格"), t("删除选中的标注")],
                     ["Esc", t("取消选择")],
                     ...(isPose ? [["N", t("关键点：跳过当前点（看不见）")]] : []),
@@ -2023,7 +2147,15 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
           )}
           {aiSrc === "model" && models.length === 0 && (
             <div className="dim" style={{ fontSize: 12 }}>
-              {t("标注几十张后去「训练」页训练一个模型，就能用它自动标注剩下的图片。")}
+              {isCls
+                ? t("每个类别标够 {n} 张就能训练一个模型，让它帮你标剩下的图。", { n: ready.min })
+                : t("每个类别标够 {n} 个就能训练一个模型，让它帮你标剩下的图。", { n: ready.min })}
+              {!remote && (
+                <>
+                  {" "}
+                  <a onClick={() => setPage("train")}>{t("去训练")}</a>
+                </>
+              )}
             </div>
           )}
           {aiSrc === "model" && models.length > 0 && (
@@ -2034,7 +2166,14 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
               onChange={setModelId}
               options={models.map((r) => ({
                 value: r.id,
-                label: `${r.name} · ${multi ? "mAP" : isCls ? t("准确率") : "mAP50"} ${r.bestMap50?.toFixed(3) ?? "—"}`,
+                // 指标后面给个结论（可用 / 一般 / 差），很差的直接说不建议用
+                label:
+                  `${r.name} · ${metricNames(task).m50} ${r.bestMap50?.toFixed(3) ?? "—"}` +
+                  (r.bestMap50 == null
+                    ? ""
+                    : isPoor(task, r.bestMap50)
+                      ? t("（效果差，不建议用）")
+                      : t("（{rate}）", { rate: rateMetric(task, r.bestMap50).word })),
               }))}
             />
           )}
@@ -2167,6 +2306,18 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
             )}
           </div>
           {labels.length === 0 && <div className="dim" style={{ marginBottom: 8 }}>{isCls ? t("先添加要区分的类别") : t("先添加要标注的类别")}</div>}
+          {task === "classify" && labels.length < 2 && (
+            // 单标签分类只有一个类别训练不了；新手常常只建「不合格」、好的图跳过
+            <div style={{ fontSize: 12, marginBottom: 8 }}>
+              <div style={{ color: "var(--warn)" }}>{t("分类至少要两个类别，比如「合格」「不合格」，好的图也要标")}</div>
+              {!remote && (
+                <div className="dim" style={{ marginTop: 4 }}>
+                  {t("照片已经按文件夹分好？到数据页「导入分类数据集」，不用一张张标")}{" "}
+                  <a onClick={() => setPage("data")}>{t("去数据页")}</a>
+                </div>
+              )}
+            </div>
+          )}
           {labels.map((l, i) => {
             const on = multi ? tags.some((x) => x.labelId === l.id) : isCls ? tag?.labelId === l.id : l.id === curLabel;
             return (
@@ -2176,9 +2327,18 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
                   {l.name}
                   {l.prompt && <span className="dim" style={{ fontSize: 11 }}> · {l.prompt}</span>}
                 </span>
-                <span className="dim" style={{ fontSize: 11 }}>
-                  {l.count}
-                </span>
+                {/* 已标数 / 能训练的最低线，够了变绿 */}
+                <Tooltip
+                  title={
+                    isCls
+                      ? t("已标 {n} 张，每个类别至少 {min} 张才能训练，{good} 张以上效果更好", { n: l.count, min: ready.min, good: ready.good })
+                      : t("已标 {n} 个，每个类别至少 {min} 个才能训练，{good} 个以上效果更好", { n: l.count, min: ready.min, good: ready.good })
+                  }
+                >
+                  <span className={l.count >= ready.min ? undefined : "dim"} style={{ fontSize: 11, color: l.count >= ready.min ? "var(--ok)" : undefined }}>
+                    {l.count}/{ready.min}
+                  </span>
+                </Tooltip>
                 {i < 9 && <kbd>{i + 1}</kbd>}
                 <span className="ops">
                   {canEditLabels && (
@@ -2379,17 +2539,25 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
         <section>
           <h3>{review ? t("审核") : t("完成")}</h3>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <Button size="small" icon={<CheckOutlined />} onClick={finish}>
-              {!review ? t("完成并下一张") : isAnnotator ? t("提交并下一张") : t("通过并下一张")}
+            <Button size="small" type="primary" icon={<CheckOutlined />} onClick={finish}>
+              {review
+                ? isAnnotator
+                  ? t("提交并下一张")
+                  : t("通过并下一张")
+                : !isCls && objects.length === 0
+                  ? t("这张没有目标（合格），下一张")
+                  : t("完成并下一张")}
             </Button>
             {collab && canReview && meta && (meta.status === "labeled" || meta.status === "reviewed") && (
               <Button size="small" danger icon={<RollbackOutlined />} onClick={() => setRejecting("")}>
                 {t("打回")}
               </Button>
             )}
-            <Button size="small" icon={<StepForwardOutlined />} onClick={() => setStatus("skipped", true)}>
-              {t("跳过")}
-            </Button>
+            <Tooltip title={t("不参与训练 (X)")}>
+              <Button size="small" icon={<StepForwardOutlined />} onClick={() => setStatus("skipped", true)}>
+                {t("不要这张（模糊、无关）")}
+              </Button>
+            </Tooltip>
             {meta && (meta.status === "skipped" || (meta.status === "reviewed" && (review || (objects.length === 0 && !tag)))) && (
               <Button size="small" onClick={() => setStatus(objects.length || tag ? "labeled" : "todo", false)}>
                 {t("撤回")}
@@ -2410,12 +2578,19 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
           <div className="dim" style={{ fontSize: 12, marginTop: 6 }}>
             {isAnnotator
               ? t("提交后等审核员审核；被打回的图会出现在「被打回」里，原因显示在图上方。")
-              : review
-                ? t("「跳过」的图不参与训练，可用于模糊、无关的图片。")
-                : isCls
-                  ? t("选了类别的图自动算已标注，不用审核；模糊、无关的图点「跳过」，不参与训练。")
-                  : t("标了目标的图自动算已标注，不用审核。确实没有目标的图点「完成」，会作为负样本参与训练；模糊、无关的图点「跳过」，不参与训练。")}
+              : isCls
+                ? t("好的图也要选类别；只有模糊、无关的图才点「不要这张」，它不参与训练。")
+                : t("图里没有要找的东西也算标好了（合格样本，模型靠它学会不乱报）；只有模糊、无关的图才点「不要这张」。")}
           </div>
+          {canTrain && (
+            // 每个类别都够数了：提示可以先训练一版看看
+            <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: "nowrap" }}>
+              <span style={{ fontSize: 12, color: "var(--ok)", flex: 1 }}>{t("可以先训练一版了")}</span>
+              <Button size="small" onClick={() => setPage("train")}>
+                {t("去训练")}
+              </Button>
+            </div>
+          )}
         </section>
       </aside>
 

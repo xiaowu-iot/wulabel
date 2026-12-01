@@ -11,6 +11,9 @@ Requiere Python 3.9 o posterior (no necesita PyTorch ni tarjeta gráfica).
 
 La primera ejecución crea un entorno de Python e instala onnxruntime, opencv y numpy (unos 100 MB). Después arranca directamente.
 
+- Si en Linux falla la creación del entorno de Python (ensurepip no disponible): ejecute primero `sudo apt install python3-venv` y vuelva a ejecutar.
+- Para usar otro índice de paquetes, defina la variable de entorno `PIP_INDEX_URL`, por ejemplo `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh` (en Windows, primero `set PIP_INDEX_URL=...` y luego `run.bat`).
+
 Para inferir con una GPU NVIDIA: cambia `onnxruntime` por `onnxruntime-gpu` en `requirements.txt`, borra la carpeta `venv` y vuelve a ejecutar.
 
 ## Configuración: config.json
@@ -83,11 +86,64 @@ Los campos de cada elemento de `detections` dependen del modelo. El `task` que d
 | `GET /health` | Estado del servicio y si cada transmisión está en línea |
 | `GET /alerts?limit=50` | Alarmas recientes |
 | `GET /alerts/20261101/xxx.jpg` | Captura de una alarma |
-| `POST /predict?conf=0.4` | Sube una imagen (el archivo de imagen directamente en el cuerpo de la solicitud, o JSON `{"image": "base64"}`) y devuelve las detecciones |
+| `POST /predict?conf=0.4` | Sube una imagen (el archivo de imagen directamente en el cuerpo de la solicitud, JSON `{"image": "base64"}`, o el campo de formulario `image` / `file`) y devuelve las detecciones. Sin `conf` se usa `alert.min_score` |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## Conectarlo a su propio sistema, miniprograma o app
+
+Si solo necesita la API de reconocimiento, `streams` puede quedar vacío (`[]`): inicie el servicio y llame a `POST /predict`. Desde otros equipos, cambie `127.0.0.1` por la IP de red local de este equipo (`ipconfig` en Windows, `ip addr` en Linux) y permita el puerto (8090 por defecto) en el firewall.
+
+Hay tres formas de enviar la imagen; use la que le resulte más cómoda:
+
+- El archivo de imagen directamente en el cuerpo de la solicitud (`Content-Type: image/jpeg`)
+- Un formulario (`multipart/form-data`) con el campo `image` o `file`: FormData del navegador, `files=` de Python requests y `uploadFile` de los miniprogramas funcionan así
+- JSON: `{"image": "<la imagen en base64>"}`
+
+`conf` es el umbral de confianza; los resultados con puntuación menor no se devuelven. Si no se indica, se usa `alert.min_score` de `config.json`.
+
+Ejemplo de respuesta (modelo de detección; para otros modelos vea "Resultados según el tipo de modelo" más arriba):
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "sin_casco", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` es [x superior izquierda, y superior izquierda, ancho, alto] en píxeles de la imagen original; `ms` son los milisegundos que tardó este reconocimiento. Si no se encuentra nada, `detections` es un array vacío. Ante un error se devuelve 400 y `{"error": "motivo"}`.
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+JavaScript en una página web (CORS está permitido, así que la página puede llamarla directamente):
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+Notas:
+
+- Los **miniprogramas** (como los de WeChat) solo pueden llamar a dominios HTTPS configurados en su consola, no a la IP de este equipo. Haga que el miniprograma envíe la imagen a su propio backend HTTPS, que la reenvía a `/predict` aquí y devuelve el resultado. Para apps también se recomienda pasar por su backend.
+- La API **no tiene autenticación**: cualquiera que pueda conectarse puede usarla. Úsela solo en la red interna y no la exponga directamente a Internet; para acceso externo, póngala detrás de su propio backend y haga allí la autenticación.
 
 ## Modo carpeta
 

@@ -11,6 +11,9 @@ Python 3.9 이상이 필요합니다(PyTorch와 그래픽카드는 필요 없습
 
 처음 실행하면 Python 환경을 자동으로 만들고 onnxruntime, opencv, numpy(약 100MB)를 설치합니다. 그다음부터는 바로 시작됩니다.
 
+- Linux에서 Python 환경 생성에 실패하면(ensurepip 사용 불가): 먼저 `sudo apt install python3-venv`를 실행한 뒤 다시 실행하세요.
+- 다운로드 소스를 바꾸려면 환경 변수 `PIP_INDEX_URL`을 설정합니다. 예: `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh` (Windows는 먼저 `set PIP_INDEX_URL=...` 실행 후 `run.bat`).
+
 NVIDIA 그래픽카드로 GPU 추론을 하려면: `requirements.txt`의 `onnxruntime`을 `onnxruntime-gpu`로 바꾸고, `venv` 폴더를 삭제한 뒤 다시 실행하세요.
 
 ## 설정: config.json
@@ -83,11 +86,64 @@ Webhook에서 `with_image`를 켜면 `image_base64` 필드(박스를 그린 JPEG
 | `GET /health` | 서비스 상태, 각 스트림의 온라인 여부 |
 | `GET /alerts?limit=50` | 최근 경보 |
 | `GET /alerts/20261101/xxx.jpg` | 경보 스냅샷 |
-| `POST /predict?conf=0.4` | 이미지 한 장 업로드(요청 본문에 이미지 파일을 그대로 넣거나 JSON `{"image": "base64"}`), 검출 결과 반환 |
+| `POST /predict?conf=0.4` | 이미지 한 장 업로드(요청 본문에 이미지 파일을 그대로 넣기, JSON `{"image": "base64"}`, 또는 폼 필드 `image` / `file`), 검출 결과 반환. `conf`를 생략하면 `alert.min_score` 사용 |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## 내 시스템, 미니프로그램, 앱에 연결하기
+
+인식 API로만 쓴다면 `streams`는 비워 둬도 됩니다(`[]`). 시작한 뒤 `POST /predict`를 호출하세요. 다른 컴퓨터에서 접속할 때는 `127.0.0.1`을 이 컴퓨터의 LAN IP(Windows는 `ipconfig`, Linux는 `ip addr`로 확인)로 바꾸고, 방화벽에서 포트(기본 8090)를 허용하세요.
+
+이미지를 보내는 방법은 세 가지입니다. 편한 것을 쓰세요:
+
+- 요청 본문에 이미지 파일을 그대로 넣기(`Content-Type: image/jpeg`)
+- 폼 업로드(`multipart/form-data`), 필드 이름 `image` 또는 `file`: 브라우저 FormData, Python requests의 `files=`, 미니프로그램의 `uploadFile`이 이 방식입니다
+- JSON: `{"image": "이미지의 base64"}`
+
+`conf`는 신뢰도 임계값으로, 점수가 이보다 낮은 결과는 반환하지 않습니다. 생략하면 `config.json`의 `alert.min_score`를 사용합니다.
+
+응답 예시(검출 모델. 다른 모델의 필드는 위의 "모델별 결과" 참고):
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "안전모_미착용", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box`는 [왼쪽 위 x, 왼쪽 위 y, 너비, 높이]이며 원본 이미지 픽셀 기준입니다. `ms`는 이번 인식에 걸린 밀리초입니다. 아무것도 인식하지 못하면 `detections`는 빈 배열입니다. 오류 시 400과 `{"error": "원인"}`을 반환합니다.
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+웹 페이지 JavaScript(CORS가 허용되어 있어 페이지에서 바로 호출할 수 있음):
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+주의:
+
+- **미니프로그램**(예: 위챗 미니프로그램)은 관리 콘솔에 등록한 HTTPS 도메인만 호출할 수 있어 이 컴퓨터의 IP에 직접 연결할 수 없습니다. 미니프로그램이 이미지를 자체 HTTPS 백엔드로 보내고, 백엔드가 여기의 `/predict`로 전달해 결과를 돌려주도록 하세요. 앱도 자체 백엔드를 거치는 것을 권장합니다.
+- 이 API에는 **인증이 없습니다**. 접속할 수 있으면 누구나 쓸 수 있습니다. 내부망에서만 쓰고 인터넷에 직접 노출하지 마세요. 외부에서 써야 한다면 자체 백엔드 뒤에 두고 백엔드에서 인증하세요.
 
 ## 폴더 모드
 

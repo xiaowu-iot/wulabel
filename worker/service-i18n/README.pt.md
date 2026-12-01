@@ -11,6 +11,9 @@ Requer Python 3.9 ou superior (não precisa de PyTorch nem de placa de vídeo).
 
 Na primeira execução, um ambiente Python é criado e onnxruntime, opencv e numpy são instalados (cerca de 100 MB). Depois disso, inicia direto.
 
+- Se no Linux a criação do ambiente Python falhar (ensurepip indisponível): execute primeiro `sudo apt install python3-venv` e rode de novo.
+- Para usar outro índice de pacotes, defina a variável de ambiente `PIP_INDEX_URL`, por exemplo `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh` (no Windows, primeiro `set PIP_INDEX_URL=...` e depois `run.bat`).
+
 Para fazer inferência numa GPU NVIDIA: troque `onnxruntime` por `onnxruntime-gpu` em `requirements.txt`, apague a pasta `venv` e execute novamente.
 
 ## Configuração: config.json
@@ -83,11 +86,64 @@ Os campos de cada item em `detections` dependem do modelo. O `task` retornado po
 | `GET /health` | Status do serviço e se cada stream está online |
 | `GET /alerts?limit=50` | Alarmes recentes |
 | `GET /alerts/20261101/xxx.jpg` | Captura do alarme |
-| `POST /predict?conf=0.4` | Envia uma imagem (o arquivo de imagem direto no corpo da requisição, ou JSON `{"image": "base64"}`) e retorna as detecções |
+| `POST /predict?conf=0.4` | Envia uma imagem (o arquivo de imagem direto no corpo da requisição, JSON `{"image": "base64"}`, ou o campo de formulário `image` / `file`) e retorna as detecções. Sem `conf`, usa `alert.min_score` |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## Integrar ao seu sistema, miniprograma ou app
+
+Se você só precisa da API de reconhecimento, `streams` pode ficar vazio (`[]`): inicie o serviço e chame `POST /predict`. De outros computadores, troque `127.0.0.1` pelo IP de rede local deste computador (`ipconfig` no Windows, `ip addr` no Linux) e libere a porta (8090 por padrão) no firewall.
+
+Há três formas de enviar a imagem; use a mais prática:
+
+- O arquivo de imagem direto no corpo da requisição (`Content-Type: image/jpeg`)
+- Um formulário (`multipart/form-data`) com o campo `image` ou `file`: FormData do navegador, `files=` do Python requests e `uploadFile` dos miniprogramas funcionam assim
+- JSON: `{"image": "<a imagem em base64>"}`
+
+`conf` é o limiar de confiança; resultados com pontuação menor não são retornados. Sem ele, usa `alert.min_score` do `config.json`.
+
+Exemplo de resposta (modelo de detecção; para outros modelos veja "Resultados por tipo de modelo" acima):
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "sem_capacete", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` é [x do canto superior esquerdo, y do canto superior esquerdo, largura, altura] em pixels da imagem original; `ms` é quantos milissegundos este reconhecimento levou. Se nada for encontrado, `detections` é um array vazio. Em caso de erro, retorna 400 e `{"error": "motivo"}`.
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+JavaScript numa página web (CORS liberado, a página pode chamar diretamente):
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+Observações:
+
+- **Miniprogramas** (como os do WeChat) só podem chamar domínios HTTPS configurados no painel, não o IP deste computador. Faça o miniprograma enviar a imagem para o seu próprio backend HTTPS, que a repassa para `/predict` aqui e devolve o resultado. Para apps também é recomendado passar pelo seu backend.
+- A API **não tem autenticação**: qualquer um que consiga se conectar pode usá-la. Use só na rede interna e não a exponha diretamente à internet; para acesso externo, coloque-a atrás do seu próprio backend e faça a autenticação lá.
 
 ## Modo pasta
 

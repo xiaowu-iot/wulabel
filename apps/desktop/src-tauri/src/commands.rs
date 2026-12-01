@@ -1205,6 +1205,14 @@ pub async fn import_dataset(app: AppHandle, state: State<'_, AppState>, dir: Str
     .map_err(|e| msg(t!("导入任务异常：{e}", e = e)))?
 }
 
+/// 数一个文件夹里的图，按子文件夹分开数（分类项目问「按文件夹名当类别？」、首页问「用这些图新建项目？」）
+#[tauri::command]
+pub async fn scan_folder(dir: String) -> AppResult<dataset_import::FolderScan> {
+    tauri::async_runtime::spawn_blocking(move || -> AppResult<dataset_import::FolderScan> { Ok(dataset_import::scan_folder(&PathBuf::from(dir))) })
+        .await
+        .map_err(|e| msg(t!("导入任务异常：{e}", e = e)))?
+}
+
 /// 用训练好的模型批量识别一个文件夹：导出表格，可以按类别把图片复制到各自的文件夹
 #[tauri::command]
 pub async fn batch_predict(app: AppHandle, state: State<'_, AppState>, opts: crate::batch::BatchOptions) -> AppResult<crate::batch::BatchResult> {
@@ -1420,6 +1428,12 @@ pub async fn stop_prelabel() -> AppResult<()> {
 
 fn host_name(share: &Share, p: &Project) -> String {
     share.hub_for(p).map(|h| h.opts.lock().host_name.clone()).unwrap_or_else(|| share::load_options(p).host_name)
+}
+
+/// 本机的局域网 IP（推理服务包给开发者的接口地址用）
+#[tauri::command]
+pub fn lan_ip() -> String {
+    share::lan_ips().into_iter().next().unwrap_or_else(|| "127.0.0.1".into())
 }
 
 #[tauri::command]

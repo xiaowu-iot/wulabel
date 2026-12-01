@@ -338,6 +338,16 @@ export default function Settings() {
   const install = async () => {
     const v = variant ?? st?.variant ?? "cpu";
     if (!(await confirmVariant(v))) return;
+    // 改了安装位置没点保存：先保存，免得还是装到默认位置（C 盘）
+    const envRoot = root.trim() || null;
+    if (st && envRoot !== (st.settings.envRoot || null)) {
+      try {
+        await api.saveSettings({ ...st.settings, envRoot });
+      } catch (e) {
+        message.error(errText(e));
+        return;
+      }
+    }
     await runInstall(() => api.envInstall(v), t("训练环境安装完成"));
   };
 
@@ -602,7 +612,11 @@ export default function Settings() {
                     icon={<FolderOpenOutlined />}
                     onClick={async () => {
                       const d = await open({ directory: true, title: t("选择训练环境安装位置（建议空间大的盘）") });
-                      if (typeof d === "string") setRoot(d);
+                      // 选完就保存，不用再点「保存」
+                      if (typeof d === "string") {
+                        setRoot(d);
+                        saveSettings({ envRoot: d });
+                      }
                     }}
                   />
                   <Button size="small" disabled={(root.trim() || null) === (st.settings.envRoot || null)} onClick={() => saveSettings({ envRoot: root.trim() || null })}>

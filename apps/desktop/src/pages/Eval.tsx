@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { save } from "@tauri-apps/plugin-dialog";
 import { api, ClassEval, errText, EvalProgress, isClsTask, ProjectInfo, RunDetail, RunInfo, SplitEval, thumbUrl } from "../api";
 import { Mark, useApp } from "../store";
-import { fmtTime, metricNames, modelName, rateMetric } from "./Train";
+import { bestRunOf, fmtTime, metricNames, rateMetric, runOption } from "./Train";
 import { FpTestPanel, ThresholdPanel } from "../components/EvalTools";
 import { t } from "../i18n";
 
@@ -37,8 +37,8 @@ export default function Eval({ project }: { project: ProjectInfo }) {
       .then((rs) => {
         const ok = rs.filter((r) => r.hasWeights);
         setRuns(ok);
-        const ready = ok.filter((r) => r.status !== "running");
-        setSel(ready.find((r) => r.id === focus)?.id ?? ready[0]?.id ?? null);
+        // 没指定的话默认看训练完成、指标最高的
+        setSel(ok.find((r) => r.id === focus && r.status !== "running")?.id ?? bestRunOf(ok)?.id ?? null);
         useApp.getState().takeFocusRun();
       })
       .catch((e) => message.error(errText(e)));
@@ -215,11 +215,7 @@ export default function Eval({ project }: { project: ProjectInfo }) {
             style={{ width: 340 }}
             value={sel}
             onChange={setSel}
-            options={runs.map((r) => ({
-              value: r.id,
-              disabled: r.status === "running",
-              label: `${fmtTime(r.createdAt)} · ${modelName(r)} · ${r.status === "running" ? t("训练中") : `${mn.m50} ${r.bestMap50?.toFixed(3) ?? "—"}`}`,
-            }))}
+            options={runs.map((r) => runOption(r, project.task, runs.filter((x) => x.status === "done").length > 1 ? bestRunOf(runs)?.id : null))}
           />
         </div>
       </div>

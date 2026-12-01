@@ -11,6 +11,9 @@ Membutuhkan Python 3.9 atau lebih baru (tidak perlu PyTorch maupun kartu grafis)
 
 Saat pertama kali dijalankan, lingkungan Python dibuat otomatis lalu onnxruntime, opencv, dan numpy diinstal (sekitar 100 MB). Setelah itu langsung berjalan.
 
+- Jika di Linux pembuatan lingkungan Python gagal (ensurepip tidak tersedia): jalankan dulu `sudo apt install python3-venv`, lalu jalankan lagi.
+- Untuk memakai indeks paket lain, atur variabel lingkungan `PIP_INDEX_URL`, misalnya `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh` (di Windows jalankan dulu `set PIP_INDEX_URL=...`, lalu `run.bat`).
+
 Untuk inferensi dengan GPU NVIDIA: ganti `onnxruntime` menjadi `onnxruntime-gpu` di `requirements.txt`, hapus folder `venv`, lalu jalankan lagi.
 
 ## Konfigurasi config.json
@@ -83,11 +86,64 @@ Field setiap item di `detections` bergantung pada model. Field `task` yang dikem
 | `GET /health` | Status layanan dan apakah setiap stream online |
 | `GET /alerts?limit=50` | Alarm terbaru |
 | `GET /alerts/20261101/xxx.jpg` | Tangkapan alarm |
-| `POST /predict?conf=0.4` | Unggah satu gambar (file gambar langsung sebagai body permintaan, atau JSON `{"image": "base64"}`) dan dapatkan hasil deteksi |
+| `POST /predict?conf=0.4` | Unggah satu gambar (file gambar langsung sebagai body permintaan, JSON `{"image": "base64"}`, atau field formulir `image` / `file`) dan dapatkan hasil deteksi. Tanpa `conf`, dipakai `alert.min_score` |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## Menghubungkan ke sistem, mini program, atau aplikasi Anda
+
+Jika hanya perlu API pengenalan, `streams` boleh dikosongkan (`[]`): jalankan layanan lalu panggil `POST /predict`. Dari komputer lain, ganti `127.0.0.1` dengan IP LAN komputer ini (cek dengan `ipconfig` di Windows, `ip addr` di Linux) dan izinkan port-nya (default 8090) di firewall.
+
+Ada tiga cara mengirim gambar, pilih yang paling mudah:
+
+- File gambar langsung sebagai body permintaan (`Content-Type: image/jpeg`)
+- Unggah formulir (`multipart/form-data`) dengan field `image` atau `file`: FormData di browser, `files=` di Python requests, dan `uploadFile` di mini program bekerja seperti ini
+- JSON: `{"image": "<gambar dalam base64>"}`
+
+`conf` adalah ambang keyakinan; hasil dengan skor lebih rendah tidak dikembalikan. Jika tidak diisi, dipakai `alert.min_score` dari `config.json`.
+
+Contoh respons (model deteksi; field model lain lihat "Hasil menurut jenis model" di atas):
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "tanpa_helm", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` adalah [x kiri atas, y kiri atas, lebar, tinggi] dalam piksel gambar asli; `ms` adalah lama pengenalan ini dalam milidetik. Jika tidak ada yang dikenali, `detections` berupa array kosong. Saat error dikembalikan 400 dan `{"error": "alasan"}`.
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+JavaScript di halaman web (CORS diizinkan, halaman bisa memanggil langsung):
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+Catatan:
+
+- **Mini program** (misalnya mini program WeChat) hanya boleh memanggil domain HTTPS yang terdaftar di konsol admin-nya, tidak bisa langsung ke IP komputer ini. Buat mini program mengirim gambar ke backend HTTPS Anda sendiri, lalu backend meneruskannya ke `/predict` di sini dan mengembalikan hasilnya. Aplikasi juga sebaiknya lewat backend Anda.
+- API ini **tidak punya autentikasi**: siapa pun yang bisa terhubung dapat memakainya. Gunakan hanya di jaringan internal dan jangan dibuka langsung ke internet; untuk akses dari luar, taruh di belakang backend Anda sendiri dan lakukan autentikasi di sana.
 
 ## Mode folder
 

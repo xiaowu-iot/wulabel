@@ -47,6 +47,16 @@ export interface ProjectSummary {
   runs: number;
   /** 封面缩略图（data URL），还没有缩略图时为空 */
   cover: string | null;
+  /** 每个类别标了多少（按类别顺序） */
+  labelCounts: number[];
+}
+
+/** 一个文件夹里一共多少张图，按子文件夹（当类别）各多少张 */
+export interface FolderScan {
+  total: number;
+  folders: { name: string; count: number }[];
+  /** 本身就是项目文件夹 */
+  isProject: boolean;
 }
 
 export type ImageStatus = "todo" | "labeled" | "reviewed" | "skipped";
@@ -726,6 +736,8 @@ export const api = {
     anonymize: AnonymizeConfig | null = null,
   ) => invoke<ExportResult>("export_dataset", { options, anonymize }),
   importDataset: (dir: string) => invoke<DatasetImportResult>("import_dataset", { dir }),
+  /** 数文件夹里的图，按子文件夹分开数 */
+  scanFolder: (dir: string) => invoke<FolderScan>("scan_folder", { dir }),
   batchPredict: (opts: BatchOptions) => invoke<BatchResult>("batch_predict", { opts }),
   batchPredictStop: () => invoke<void>("batch_predict_stop"),
   /** 当前项目转成多标签分类项目（新建项目）；emptyLabel：标为「没有目标」的图打上的类别，null 就不要这些图 */
@@ -824,6 +836,9 @@ export const api = {
   listImages: (status: string | null, offset: number, limit: number, label: number | null = null, batch: number | null = null) =>
     invoke<ImagePage>("list_images", { status, offset, limit, label, batch }),
   projectStats: () => invoke<Stats>("project_stats"),
+
+  /** 本机的局域网 IP（取不到时是 127.0.0.1） */
+  lanIp: () => invoke<string>("lan_ip"),
 
   // ---------- 实时协作 ----------
   shareStatus: () => invoke<ShareStatus>("share_status"),

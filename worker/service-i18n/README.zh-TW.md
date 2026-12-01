@@ -11,6 +11,9 @@
 
 第一次執行會自動建立 Python 環境並安裝 onnxruntime、opencv、numpy（約 100MB）。之後直接啟動。
 
+- Linux 上提示建立 Python 環境失敗（ensurepip 不可用）：先執行 `sudo apt install python3-venv`，再重新執行。
+- 想換下載來源：設定環境變數 `PIP_INDEX_URL`，例如 `PIP_INDEX_URL=https://mirror.example.com/simple sh run.sh`（Windows 先 `set PIP_INDEX_URL=...` 再執行 `run.bat`）。
+
 有 NVIDIA 顯示卡想用 GPU 推論：把 `requirements.txt` 裡的 `onnxruntime` 換成 `onnxruntime-gpu`，刪除 `venv` 資料夾後重新執行。
 
 ## 設定 config.json
@@ -83,11 +86,64 @@ Webhook 開啟 `with_image` 時，會多一個 `image_base64` 欄位（畫好框
 | `GET /health` | 服務狀態、各路串流是否在線 |
 | `GET /alerts?limit=50` | 最近的警報 |
 | `GET /alerts/20261101/xxx.jpg` | 警報截圖 |
-| `POST /predict?conf=0.4` | 上傳一張圖片（請求本文直接放圖片檔，或 JSON `{"image": "base64"}`），回傳偵測結果 |
+| `POST /predict?conf=0.4` | 上傳一張圖片（請求本文直接放圖片檔、JSON `{"image": "base64"}`，或表單欄位 `image` / `file`），回傳偵測結果。不帶 `conf` 時用 `alert.min_score` |
 
 ```bash
 curl -X POST --data-binary @test.jpg "http://127.0.0.1:8090/predict?conf=0.4"
 ```
+
+## 接進自己的系統、小程式、App
+
+只當辨識介面用的話，`streams` 可以留空（`[]`），啟動後直接呼叫 `POST /predict`。其他電腦存取時，把 `127.0.0.1` 換成這台電腦的區域網路 IP（Windows 用 `ipconfig` 查，Linux 用 `ip addr`），防火牆放行連接埠（預設 8090）。
+
+圖片有三種傳法，選順手的：
+
+- 請求本文直接放圖片檔（`Content-Type: image/jpeg`）
+- 表單上傳（`multipart/form-data`），欄位名 `image` 或 `file`：網頁的 FormData、Python requests 的 `files=`、小程式的 `uploadFile` 都是這種
+- JSON：`{"image": "圖片的 base64"}`
+
+`conf` 是信心度門檻，分數低於它的結果不回傳；不帶時用 `config.json` 裡的 `alert.min_score`。
+
+回傳範例（偵測模型；其他模型的欄位見上面「不同模型的結果」）：
+
+```json
+{
+  "task": "detect",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    { "label": "未戴安全帽", "score": 0.91, "box": [812.5, 240.0, 96.3, 120.8] }
+  ],
+  "ms": 35.2
+}
+```
+
+`box` 是 [左上角 x, 左上角 y, 寬, 高]，原圖像素；`ms` 是這次辨識用的毫秒數。什麼都沒辨識到時 `detections` 是空陣列。出錯時回傳 400 和 `{"error": "原因"}`。
+
+Python:
+
+```python
+import requests
+
+with open("test.jpg", "rb") as f:
+    res = requests.post("http://127.0.0.1:8090/predict", files={"image": f}).json()
+for d in res["detections"]:
+    print(d["label"], d["score"], d.get("box"))
+```
+
+網頁 JavaScript（已允許跨域，網頁可以直接呼叫）：
+
+```js
+const fd = new FormData();
+fd.append("image", fileInput.files[0]); // <input type="file" id="fileInput">
+const res = await fetch("http://127.0.0.1:8090/predict", { method: "POST", body: fd }).then((r) => r.json());
+for (const d of res.detections) console.log(d.label, d.score, d.box);
+```
+
+注意：
+
+- **小程式**（例如微信小程式）只能請求在後台設定過的 HTTPS 網域，不能直接連這台電腦的 IP。做法是小程式把圖片傳給你自己的 HTTPS 後端，後端再轉發到這裡的 `/predict`，把結果回傳給小程式。App 也建議這樣走自己的後端。
+- 介面**沒有登入驗證**，誰能連上誰就能用。只在內網用，不要直接暴露到公網；要給外網用，放在你自己的後端後面，由後端做驗證。
 
 ## 資料夾模式
 

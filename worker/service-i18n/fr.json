@@ -18,6 +18,8 @@
   "接口不存在": "Point d'accès introuvable",
   "JSON 需要 image 字段（base64 图片）": "Le JSON doit contenir un champ image (image en base64)",
   "图片解码失败": "Échec du décodage de l'image",
+  "表单需要 image 或 file 字段（图片文件）": "Le formulaire doit contenir un champ image ou file (le fichier image)",
+  "conf 要是 0~1 之间的数字": "conf doit être un nombre entre 0 et 1",
   "推理服务已启动：%d 路视频，HTTP 接口 http://%s:%d": "Service d'inférence démarré : %d flux, API HTTP sur http://%s:%d",
   "已停止": "Arrêté",
   "文件夹模式：监控 %s，结果放在 %s": "Mode dossier : surveillance de %s, résultats dans %s",

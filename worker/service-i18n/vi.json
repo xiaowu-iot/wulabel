@@ -18,6 +18,8 @@
   "接口不存在": "Endpoint không tồn tại",
   "JSON 需要 image 字段（base64 图片）": "JSON cần trường image (ảnh base64)",
   "图片解码失败": "Giải mã ảnh thất bại",
+  "表单需要 image 或 file 字段（图片文件）": "Biểu mẫu cần trường image hoặc file (tệp ảnh)",
+  "conf 要是 0~1 之间的数字": "conf phải là số trong khoảng 0~1",
   "推理服务已启动：%d 路视频，HTTP 接口 http://%s:%d": "Dịch vụ suy luận đã khởi động: %d luồng video, API HTTP http://%s:%d",
   "已停止": "Đã dừng",
   "文件夹模式：监控 %s，结果放在 %s": "Chế độ thư mục: theo dõi %s, kết quả lưu ở %s",

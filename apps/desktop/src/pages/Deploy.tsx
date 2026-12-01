@@ -36,7 +36,7 @@ import { t } from "../i18n";
 import { xuntongEnabled } from "../features";
 import { rgba } from "../components/AnnotCanvas";
 import { XuntongUpload } from "../components/Xuntong";
-import { fmtTime, metricNames, modelName, MODELS } from "./Train";
+import { bestRunOf, MODELS, rateMetric, runOption } from "./Train";
 
 const stamp = () => {
   const d = new Date();
@@ -594,7 +594,16 @@ function BatchTab({ run, project, recConf, classRec }: { run: RunInfo; project: 
       </p>
       <Form layout="vertical" disabled={busy}>
         <Form.Item label={t("要识别的文件夹")}>
-          <FolderPicker value={input} onChange={setInput} title={t("选择要识别的文件夹")} />
+          <FolderPicker
+            value={input}
+            onChange={(v) => {
+              // 结果没选（或还是自动填的）：默认放在要识别的文件夹里的「识别结果」，下次识别时会自动跳过它
+              const sub = (dir: string) => (dir.trim() ? join(dir.trim(), t("识别结果")) : "");
+              if (!output.trim() || output === sub(input)) setOutput(sub(v));
+              setInput(v);
+            }}
+            title={t("选择要识别的文件夹")}
+          />
         </Form.Item>
         <Form.Item
           label={t("视频")}
@@ -1044,6 +1053,33 @@ const DEFAULT_FORM: ServiceForm = {
   watchEvery: 1,
 };
 
+/** 给开发者的接口地址（接进自己的系统、网页、小程序），带复制按钮 */
+function DevApiLine({ port }: { port: number }) {
+  const [ip, setIp] = useState("127.0.0.1");
+  useEffect(() => {
+    api.lanIp().then(setIp).catch(() => {});
+  }, []);
+  const url = `http://${ip}:${port}/predict`;
+  return (
+    <div className="dim" style={{ fontSize: 12, marginTop: 8 }}>
+      <div>
+        {fill(
+          t("给开发者：{api}"),
+          "api",
+          <Typography.Text code copyable={{ text: url }} style={{ fontSize: 12 }}>
+            POST {url}
+          </Typography.Text>,
+        )}
+      </div>
+      <div>
+        {ip === "127.0.0.1" ? t("其他电脑用这台电脑的局域网 IP") : t("服务包拷到别的电脑运行时，IP 换成那台电脑的")}
+        {t("；用法和 Python、JS 示例见服务包里的 README.md")}
+      </div>
+      <div>{t("只当接口用的话，视频流可以不填")}</div>
+    </div>
+  );
+}
+
 function ServiceTab({ run, project, recConf, classRec }: { run: RunInfo; project: ProjectInfo; recConf: number | null; classRec: Record<string, number> | null }) {
   const clsRec = project.task === "multilabel" ? classRec : null;
   const [useCls, setUseCls, cc] = useClassConf(clsRec);
@@ -1125,6 +1161,7 @@ function ServiceTab({ run, project, recConf, classRec }: { run: RunInfo; project
             <div className="muted" style={{ marginTop: 8 }}>
               {t("整个文件夹拷到现场电脑：Windows 双击 run.bat，Linux 运行 sh run.sh。配置在 config.json，说明见 README.md。")}
             </div>
+            <DevApiLine port={f.port} />
           </div>
         ),
         okText: t("打开文件夹"),
@@ -1276,6 +1313,9 @@ function ServiceTab({ run, project, recConf, classRec }: { run: RunInfo; project
               <Switch checked={f.gpu} onChange={(v) => set({ gpu: v })} />
             </Form.Item>
           </Space>
+          <div style={{ marginTop: -4, marginBottom: 10 }}>
+            <DevApiLine port={f.port} />
+          </div>
           <Form.Item label={t("现场回流")} extra={t("模型拿不准的画面存到 reflux/，拷回来导入标注，模型越用越准")} style={{ marginBottom: 0 }}>
             <Space>
               <Switch checked={f.reflux} onChange={(v) => set({ reflux: v })} />
@@ -1406,7 +1446,6 @@ function RefluxTab() {
 export default function Deploy({ project }: { project: ProjectInfo }) {
   const { message } = App.useApp();
   const setPage = useApp((s) => s.setPage);
-  const mn = metricNames(project.task);
   const [runs, setRuns] = useState<RunInfo[] | null>(null);
   const [runId, setRunId] = useState<number | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
@@ -1421,8 +1460,8 @@ export default function Deploy({ project }: { project: ProjectInfo }) {
     api.listRuns().then((rs) => {
       const ok = rs.filter((r) => r.hasWeights);
       setRuns(ok);
-      const ready = ok.filter((r) => r.status !== "running");
-      setRunId(ready.find((r) => r.id === focus)?.id ?? ready[0]?.id ?? null);
+      // 没指定的话默认用训练完成、指标最高的
+      setRunId(ok.find((r) => r.id === focus && r.status !== "running")?.id ?? bestRunOf(ok)?.id ?? null);
       useApp.getState().takeFocusRun();
     }).catch((e) => message.error(errText(e)));
     api.listLabels().then(setLabels).catch(() => {});
@@ -1454,6 +1493,9 @@ export default function Deploy({ project }: { project: ProjectInfo }) {
   }, [runId]);
 
   const run = useMemo(() => runs?.find((r) => r.id === runId) ?? null, [runs, runId]);
+  // 训练完成的有两个以上才标「最好」
+  const bestId = (runs ?? []).filter((r) => r.status === "done").length > 1 ? bestRunOf(runs ?? [])?.id : null;
+  const runBad = run != null && run.status !== "running" && run.bestMap50 != null && rateMetric(project.task, run.bestMap50).level === "bad";
 
   // 只有正在训练的记录时也当成还没有模型
   if (runs && !runs.some((r) => r.status !== "running")) {
@@ -1477,13 +1519,24 @@ export default function Deploy({ project }: { project: ProjectInfo }) {
           style={{ width: 420 }}
           value={runId}
           onChange={setRunId}
-          options={(runs ?? []).map((r) => ({
-            value: r.id,
-            disabled: r.status === "running",
-            label: `${fmtTime(r.createdAt)} · ${modelName(r)} · ${r.status === "running" ? t("训练中") : `${mn.m50} ${r.bestMap50?.toFixed(3) ?? "—"}`}`,
-          }))}
+          options={(runs ?? []).map((r) => runOption(r, project.task, bestId))}
         />
       </div>
+      {runBad && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ margin: "6px 0" }}
+          message={t("这个模型评估结果偏差，确定用它？")}
+          action={
+            bestId != null && bestId !== runId ? (
+              <Button size="small" onClick={() => setRunId(bestId)}>
+                {t("换成最好的")}
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
       {run && (
         <Tabs
           activeKey={tab}
