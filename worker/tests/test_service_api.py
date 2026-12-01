@@ -1,5 +1,5 @@
 """推理服务包的 HTTP 接口：/predict 三种传图方式（原始字节、JSON base64、表单 multipart 的 image / file 字段），
-没带 conf 时用配置的 alert.min_score，跨域（CORS）头和预检。
+没带 conf 时用配置的 alert.min_score（配错了用 0.4），跨域（CORS）头和预检只给 /predict、/health。
 
 用假的检测器（不需要模型）。运行：python -m unittest discover -s worker/tests
 """
@@ -129,6 +129,33 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(headers.get("Access-Control-Allow-Origin"), "*")
         self.assertEqual(json.loads(data)["classes"], ["扇叶损坏"])
+
+    def test_no_cors_for_alerts(self):
+        # 告警记录、截图、回流图片不允许别的网页跨域读
+        code, headers, data = self.call("/alerts")
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(data), [])
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+        for path in ["/alerts/x.jpg", "/reflux/x.jpg", "/nothing"]:
+            code, headers, _ = self.call(path)
+            self.assertEqual(code, 404, path)
+            self.assertNotIn("Access-Control-Allow-Origin", headers, path)
+        code, headers, _ = self.call("/alerts", method="OPTIONS")
+        self.assertEqual(code, 404)
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+        self.assertNotIn("Access-Control-Allow-Methods", headers)
+        code, headers, _ = self.call("/health", method="OPTIONS")
+        self.assertEqual(code, 204)
+        self.assertEqual(headers.get("Access-Control-Allow-Origin"), "*")
+
+    def test_alert_min_score(self):
+        # 没写、null、空字符串、乱写、超出 0~1 都用 0.4，不让服务起不来
+        f = self.svc.alert_min_score
+        self.assertEqual(f({"alert": {"min_score": 0.6}}), 0.6)
+        self.assertEqual(f({"alert": {"min_score": "0.3"}}), 0.3)
+        for cfg in [{}, {"alert": None}, {"alert": {}}, {"alert": {"min_score": None}}, {"alert": {"min_score": ""}},
+                    {"alert": {"min_score": "abc"}}, {"alert": {"min_score": [1]}}, {"alert": {"min_score": 5}}, {"alert": "x"}]:
+            self.assertEqual(f(cfg), 0.4, cfg)
 
 
 if __name__ == "__main__":

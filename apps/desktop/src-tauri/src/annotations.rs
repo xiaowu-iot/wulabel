@@ -299,6 +299,8 @@ pub struct Label {
     pub color: String,
     /// 使用这个类别的标注数量
     pub count: i64,
+    /// 能参与训练的标注数量：只算已标注、已审核的图上的（没确认的预标注、跳过的图不算），判断够不够训练用它
+    pub train_count: i64,
     /// 英文提示词（文本提示自动标注用），可为空
     pub prompt: String,
     /// 识别说明（巡瞳 AI 按类别识别时用，告诉 AI 这个类别具体指什么），可为空
@@ -325,15 +327,28 @@ fn map_unique(e: rusqlite::Error, name: &str) -> crate::error::AppError {
     }
 }
 
+/// 一个类别（labels 表别名 l）能参与训练的标注数：和 dataset.rs 的 TRAINABLE 一致，只算已标注、已审核的图
+pub const TRAIN_COUNT_SQL: &str = "(SELECT COUNT(*) FROM annotations a JOIN images i ON i.id = a.image_id
+      WHERE a.label_id = l.id AND i.status IN ('labeled', 'reviewed'))";
+
 pub fn list_labels(p: &Project) -> AppResult<Vec<Label>> {
     let conn = p.conn.lock();
-    let mut stmt = conn.prepare(
-        "SELECT l.id, l.name, l.color, (SELECT COUNT(*) FROM annotations a WHERE a.label_id = l.id), l.prompt, l.description
-         FROM labels l ORDER BY l.sort, l.id",
-    )?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT l.id, l.name, l.color, (SELECT COUNT(*) FROM annotations a WHERE a.label_id = l.id), l.prompt, l.description,
+                {TRAIN_COUNT_SQL}
+         FROM labels l ORDER BY l.sort, l.id"
+    ))?;
     let rows = stmt
         .query_map([], |r| {
-            Ok(Label { id: r.get(0)?, name: r.get(1)?, color: r.get(2)?, count: r.get(3)?, prompt: r.get(4)?, description: r.get(5)? })
+            Ok(Label {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                color: r.get(2)?,
+                count: r.get(3)?,
+                prompt: r.get(4)?,
+                description: r.get(5)?,
+                train_count: r.get(6)?,
+            })
         })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
@@ -347,7 +362,7 @@ pub fn add_label(p: &Project, name: &str, color: &str) -> AppResult<Label> {
     let prompt = crate::assist::guess_prompt(&name).unwrap_or_default();
     conn.execute("INSERT INTO labels (name, color, sort, prompt) VALUES (?1, ?2, ?3, ?4)", params![name, color, sort, prompt])
         .map_err(|e| map_unique(e, &name))?;
-    Ok(Label { id: conn.last_insert_rowid(), name, color: color.to_string(), count: 0, prompt, description: String::new() })
+    Ok(Label { id: conn.last_insert_rowid(), name, color: color.to_string(), count: 0, train_count: 0, prompt, description: String::new() })
 }
 
 /// 给还没有英文提示词的中文类别按对照表补上，返回补了几个
@@ -574,6 +589,29 @@ mod tests {
         let kept = load(&p, 1).unwrap().annotations;
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].data, pred.data);
+        drop(p);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    /// 够不够训练只算已标注、已审核的图：没确认的预标注、跳过的图不算
+    #[test]
+    fn train_count_only_trainable() {
+        let (base, p) = setup("traincount");
+        let a = add_label(&p, "安全帽", "#3d8bfd").unwrap();
+        let mut pred = bbox(a.id, 1.0, 1.0, 5.0, 5.0);
+        pred.source = "model".into();
+        assert!(save_predictions(&p, 1, &[pred]).unwrap());
+        assert_eq!(load(&p, 1).unwrap().status, "todo");
+        let l = &list_labels(&p).unwrap()[0];
+        assert_eq!((l.count, l.train_count), (1, 0), "预标注还没确认，不算");
+        save(&p, 2, &[bbox(a.id, 0.0, 0.0, 10.0, 10.0)]).unwrap();
+        let l = &list_labels(&p).unwrap()[0];
+        assert_eq!((l.count, l.train_count), (2, 1));
+        set_status(&p, 2, "reviewed").unwrap();
+        assert_eq!(list_labels(&p).unwrap()[0].train_count, 1);
+        set_status(&p, 2, "skipped").unwrap();
+        let l = &list_labels(&p).unwrap()[0];
+        assert_eq!((l.count, l.train_count), (2, 0), "跳过的图不算");
         drop(p);
         let _ = fs::remove_dir_all(base);
     }

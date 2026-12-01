@@ -161,12 +161,13 @@ pub struct ProjectSummary {
     pub labeled: i64,
     pub runs: i64,
     pub cover: Option<String>,
-    /// 每个类别标了多少（和标注页类别计数一样），新手引导用它判断「标一小批」够不够训练
+    /// 每个类别能参与训练的标注数（和标注页类别的 trainCount 一样，没确认的预标注、跳过的图不算），
+    /// 新手引导用它判断「标一小批」够不够训练
     pub label_counts: Vec<i64>,
 }
 
 fn label_counts(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<i64>> {
-    let mut st = conn.prepare("SELECT (SELECT COUNT(*) FROM annotations a WHERE a.label_id = l.id) FROM labels l ORDER BY l.sort, l.id")?;
+    let mut st = conn.prepare(&format!("SELECT {} FROM labels l ORDER BY l.sort, l.id", crate::annotations::TRAIN_COUNT_SQL))?;
     let v = st.query_map([], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
     Ok(v)
 }
@@ -256,6 +257,29 @@ mod tests {
         crate::annotations::add_label(&p, "bad", "#f00").unwrap();
         let s = summary(&p.root).unwrap();
         assert_eq!((s.images, s.label_counts), (0, vec![0, 0]));
+
+        // 图 1 只有没确认的预标注、图 3 标了但跳过了：都不算；图 2 标了「ok」算
+        use crate::annotations::{list_labels, save, save_predictions, set_status, Annotation};
+        let src = base.join("src");
+        fs::create_dir_all(&src).unwrap();
+        for i in 0..3u8 {
+            image::RgbImage::from_pixel(20, 20, image::Rgb([i * 60, 0, 0])).save(src.join(format!("{i}.png"))).unwrap();
+        }
+        crate::images::import(&p, &crate::images::collect(&[src]), true, &|_, _| {}).unwrap();
+        let labels = list_labels(&p).unwrap();
+        let tag = |l: i64, source: &str| Annotation {
+            label_id: Some(l),
+            kind: "tag".into(),
+            data: serde_json::json!([]),
+            score: None,
+            source: source.into(),
+        };
+        assert!(save_predictions(&p, 1, &[tag(labels[0].id, "model")]).unwrap());
+        save(&p, 2, &[tag(labels[0].id, "manual")]).unwrap();
+        save(&p, 3, &[tag(labels[1].id, "manual")]).unwrap();
+        set_status(&p, 3, "skipped").unwrap();
+        let s = summary(&p.root).unwrap();
+        assert_eq!((s.images, s.labeled, s.label_counts), (3, 1, vec![1, 0]));
         drop(p);
         let _ = fs::remove_dir_all(base);
     }

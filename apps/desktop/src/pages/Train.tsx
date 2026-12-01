@@ -495,13 +495,19 @@ export default function Train({ project }: { project: ProjectInfo }) {
   const totalSteps = stepsPerEpoch * cfg.epochs;
   const fewData = trainN > 0 && (trainN < 20 || totalSteps < 300);
   const fewVal = trainN > 0 && valN <= 2;
-  // 某个类别标得太少：分类按张数，检测类按框数（类别里的数是全部标注，所以只是大概）
+  // 某个类别标得太少：分类按张数，检测类按框数（只算能参与训练的：没确认的预标注、跳过的图不算）
   const clsTask = isClsTask(task);
   const ready = readyOf(task);
-  const fewCls = trainN > 0 ? labels.filter((l) => l.count < ready.min) : [];
+  const fewCls = trainN > 0 ? labels.filter((l) => l.trainCount < ready.min) : [];
   const fewClsText = fewCls
     .slice(0, 6)
-    .map((l) => (l.count === 0 ? t("「{name}」还没标过", { name: l.name }) : clsTask ? t("「{name}」{n} 张", { name: l.name, n: l.count }) : t("「{name}」{n} 个框", { name: l.name, n: l.count })))
+    .map((l) =>
+      l.trainCount === 0
+        ? t("「{name}」还没标过", { name: l.name })
+        : clsTask
+          ? t("「{name}」{n} 张", { name: l.name, n: l.trainCount })
+          : t("「{name}」{n} 个框", { name: l.name, n: l.trainCount }),
+    )
     .join("、") + (fewCls.length > 6 ? t(" 等 {n} 个类别", { n: fewCls.length }) : "");
 
   // 预标注没人改过的占了不少：没细看就确认的话，模型会把自己认错的也学进去

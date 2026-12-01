@@ -316,7 +316,7 @@ class Stream(threading.Thread):
         h, w = frame.shape[:2]
         dets = self.det.detect(frame, min_score=0.05)
         self.status["last_detect"] = time.time()
-        min_score = float(rules.get("min_score", 0.5))
+        min_score = alert_min_score({"alert": rules}, 0.5)
         # 每个类别单独的阈值（多标签分类用评估时按类别算出的），没写的类别用 min_score
         class_scores = rules.get("class_scores") or {}
         labels = set(rules.get("labels") or [])
@@ -381,7 +381,7 @@ RESULT_MARK = ".wulabel-result"
 
 def passes(d: dict, rules: dict) -> bool:
     """一个识别结果过不过告警规则的阈值和类别（不看检测区域、时段）"""
-    min_score = float(rules.get("min_score", 0.5))
+    min_score = alert_min_score({"alert": rules}, 0.5)
     class_scores = rules.get("class_scores") or {}
     labels = set(rules.get("labels") or [])
     return d["score"] >= float(class_scores.get(d["label"], min_score)) and (not labels or d["label"] in labels)
@@ -578,6 +578,19 @@ def form_image(content_type: str, body: bytes) -> bytes | None:
     return parts.get("image") or parts.get("file")
 
 
+def alert_min_score(cfg: dict, default: float = 0.4) -> float:
+    """配置里的 alert.min_score；没写、写成 null / 空字符串 / 不是 0~1 的数时用默认值，不让服务起不来"""
+    try:
+        v = float((cfg.get("alert") or {}).get("min_score"))
+    except (TypeError, ValueError, AttributeError):
+        return default
+    return v if 0 <= v <= 1 else default
+
+
+# 只有这两个接口允许网页直接调用（跨域）；告警记录、截图、回流图片不开放给别的网页读
+CORS_PATHS = ("/predict", "/health")
+
+
 def make_handler(det: Detector, streams: list[Stream], alerts: collections.deque, watcher=None, default_conf: float = 0.4):
     """default_conf：/predict 没带 conf 参数时的置信度阈值（main 里用配置的 alert.min_score）"""
 
@@ -585,13 +598,20 @@ def make_handler(det: Detector, streams: list[Stream], alerts: collections.deque
         def log_message(self, *args):
             pass
 
+        def cors_ok(self):
+            # 请求行解析失败时（send_error）可能还没有 path
+            return (getattr(self, "path", "") or "").split("?")[0] in CORS_PATHS
+
         def end_headers(self):
-            # 允许网页直接调用（跨域）
-            self.send_header("Access-Control-Allow-Origin", "*")
+            if self.cors_ok():
+                self.send_header("Access-Control-Allow-Origin", "*")
             super().end_headers()
 
         def do_OPTIONS(self):
-            # 浏览器跨域预检
+            # 浏览器跨域预检：只给允许跨域的接口
+            if not self.cors_ok():
+                self.send_json({"error": tr("接口不存在")}, 404)
+                return
             self.send_response(204)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
@@ -700,7 +720,7 @@ def main():
         watcher = FolderWatcher(wcfg, cfg, det, notifier, alerts)
         watcher.start()
     port = int(cfg.get("port", 8090))
-    server = ThreadingHTTPServer((cfg.get("host", "0.0.0.0"), port), make_handler(det, streams, alerts, watcher, float((cfg.get("alert") or {}).get("min_score", 0.4))))
+    server = ThreadingHTTPServer((cfg.get("host", "0.0.0.0"), port), make_handler(det, streams, alerts, watcher, alert_min_score(cfg)))
     log.info(tr("推理服务已启动：%d 路视频，HTTP 接口 http://%s:%d"), len(streams), cfg.get("host", "0.0.0.0"), port)
     try:
         server.serve_forever()

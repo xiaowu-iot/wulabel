@@ -1108,9 +1108,11 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
         // 只列和项目任务对得上的模型
         const ok = rs.filter((r) => r.hasWeights);
         setModels(ok);
-        // 默认用训练完成、指标最高的那个；效果很差的排在后面
+        // 默认用训练完成、指标最高的那个；效果很差的排在后面；还在训练的不默认选（权重随时在变）
         const score = (r: RunInfo) => (isPoor(task, r.bestMap50) ? 0 : 2) + (r.status === "done" ? 1 : 0);
-        const best = [...ok].sort((a, b) => score(b) - score(a) || (b.bestMap50 ?? -1) - (a.bestMap50 ?? -1))[0];
+        const best = ok
+          .filter((r) => r.status !== "running")
+          .sort((a, b) => score(b) - score(a) || (b.bestMap50 ?? -1) - (a.bestMap50 ?? -1))[0];
         setModelId(best?.id ?? null);
       })
       .catch(() => {});
@@ -1711,9 +1713,9 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
                     : t("按 R 在图上拖一个框，把目标框住"),
                 enter: enterGo,
               }) + orP;
-  // 够不够训练：每个类别标到最低线就提示可以先训练一版
+  // 够不够训练：每个类别标到最低线就提示可以先训练一版（只算能参与训练的：没确认的预标注、跳过的图不算）
   const ready = readyOf(task);
-  const canTrain = !remote && allReady(task, labels.map((l) => l.count));
+  const canTrain = !remote && allReady(task, labels.map((l) => l.trainCount));
 
   const startStripResize = (e: { clientY: number; preventDefault: () => void }) => {
     e.preventDefault();
@@ -2327,16 +2329,16 @@ export default function Annotate({ project }: { project: ProjectInfo }) {
                   {l.name}
                   {l.prompt && <span className="dim" style={{ fontSize: 11 }}> · {l.prompt}</span>}
                 </span>
-                {/* 已标数 / 能训练的最低线，够了变绿 */}
+                {/* 能参与训练的标注数 / 能训练的最低线，够了变绿（没确认的预标注、跳过的图不算） */}
                 <Tooltip
                   title={
                     isCls
-                      ? t("已标 {n} 张，每个类别至少 {min} 张才能训练，{good} 张以上效果更好", { n: l.count, min: ready.min, good: ready.good })
-                      : t("已标 {n} 个，每个类别至少 {min} 个才能训练，{good} 个以上效果更好", { n: l.count, min: ready.min, good: ready.good })
+                      ? t("已标 {n} 张，每个类别至少 {min} 张才能训练，{good} 张以上效果更好", { n: l.trainCount, min: ready.min, good: ready.good })
+                      : t("已标 {n} 个，每个类别至少 {min} 个才能训练，{good} 个以上效果更好", { n: l.trainCount, min: ready.min, good: ready.good })
                   }
                 >
-                  <span className={l.count >= ready.min ? undefined : "dim"} style={{ fontSize: 11, color: l.count >= ready.min ? "var(--ok)" : undefined }}>
-                    {l.count}/{ready.min}
+                  <span className={l.trainCount >= ready.min ? undefined : "dim"} style={{ fontSize: 11, color: l.trainCount >= ready.min ? "var(--ok)" : undefined }}>
+                    {l.trainCount}/{ready.min}
                   </span>
                 </Tooltip>
                 {i < 9 && <kbd>{i + 1}</kbd>}

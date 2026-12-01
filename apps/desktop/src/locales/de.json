@@ -1944,5 +1944,10 @@
   "图片较少，建议每个类别最好标 {good} 张、至少 {min} 张再训练。": "Wenige Bilder. Annotieren Sie vor dem Training idealerweise {good} Bilder pro Klasse, mindestens {min}.",
   "图片较少，建议每个类别最好标 {good} 个目标、至少 {min} 个再训练。": "Wenige Bilder. Annotieren Sie vor dem Training idealerweise {good} Objekte pro Klasse, mindestens {min}.",
   "图片较少，建议每个类别最好标 {good} 个框、至少 {min} 个再训练。": "Wenige Bilder. Annotieren Sie vor dem Training idealerweise {good} Boxen pro Klasse, mindestens {min}.",
-  "用 CPU 训练会很慢，几百张图可能要几个小时。建议先用推荐的模型、少一些轮数试一次": "Training auf der CPU ist sehr langsam – einige hundert Bilder können Stunden dauern. Probieren Sie zuerst das empfohlene Modell mit weniger Epochen"
+  "用 CPU 训练会很慢，几百张图可能要几个小时。建议先用推荐的模型、少一些轮数试一次": "Training auf der CPU ist sehr langsam – einige hundert Bilder können Stunden dauern. Probieren Sie zuerst das empfohlene Modell mit weniger Epochen",
+  "正在查看文件夹…": "Ordner wird geprüft…",
+  "打开项目「{name}」？": "Projekt „{name}“ öffnen?",
+  "这个文件夹里有项目：{list}，要打开哪个？": "Dieser Ordner enthält Projekte: {list}. Welches möchten Sie öffnen?",
+  "至少找到 {n} 张图片。建好项目后会自动导入，原来的文件夹不会被改动。": "Mindestens {n} Bilder gefunden. Sie werden nach dem Anlegen des Projekts automatisch importiert; der ursprüngliche Ordner bleibt unverändert.",
+  "图很多，至少 {n} 张，上面的张数只数了一部分。": "Sehr viele Bilder (mindestens {n}); die Zahlen oben erfassen nur einen Teil."
 }

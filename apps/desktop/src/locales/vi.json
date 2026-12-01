@@ -1944,5 +1944,10 @@
   "图片较少，建议每个类别最好标 {good} 张、至少 {min} 张再训练。": "Ảnh còn ít, nên gán nhãn mỗi lớp tốt nhất {good} ảnh, ít nhất {min} ảnh rồi hãy huấn luyện.",
   "图片较少，建议每个类别最好标 {good} 个目标、至少 {min} 个再训练。": "Ảnh còn ít, nên gán nhãn mỗi lớp tốt nhất {good} đối tượng, ít nhất {min} đối tượng rồi hãy huấn luyện.",
   "图片较少，建议每个类别最好标 {good} 个框、至少 {min} 个再训练。": "Ảnh còn ít, nên gán nhãn mỗi lớp tốt nhất {good} khung, ít nhất {min} khung rồi hãy huấn luyện.",
-  "用 CPU 训练会很慢，几百张图可能要几个小时。建议先用推荐的模型、少一些轮数试一次": "Huấn luyện bằng CPU sẽ rất chậm, vài trăm ảnh có thể mất vài giờ. Nên thử trước với mô hình đề xuất và ít epoch hơn"
+  "用 CPU 训练会很慢，几百张图可能要几个小时。建议先用推荐的模型、少一些轮数试一次": "Huấn luyện bằng CPU sẽ rất chậm, vài trăm ảnh có thể mất vài giờ. Nên thử trước với mô hình đề xuất và ít epoch hơn",
+  "正在查看文件夹…": "Đang kiểm tra thư mục…",
+  "打开项目「{name}」？": "Mở dự án “{name}”?",
+  "这个文件夹里有项目：{list}，要打开哪个？": "Thư mục này có các dự án: {list}. Bạn muốn mở dự án nào?",
+  "至少找到 {n} 张图片。建好项目后会自动导入，原来的文件夹不会被改动。": "Tìm thấy ít nhất {n} ảnh. Ảnh sẽ được nhập tự động sau khi tạo dự án; thư mục gốc không bị thay đổi.",
+  "图很多，至少 {n} 张，上面的张数只数了一部分。": "Có rất nhiều ảnh (ít nhất {n}), số lượng ở trên chỉ đếm một phần."
 }

@@ -47,16 +47,23 @@ export interface ProjectSummary {
   runs: number;
   /** 封面缩略图（data URL），还没有缩略图时为空 */
   cover: string | null;
-  /** 每个类别标了多少（按类别顺序） */
+  /** 每个类别能参与训练的标注数（按类别顺序；没确认的预标注、跳过的图不算） */
   labelCounts: number[];
 }
 
 /** 一个文件夹里一共多少张图，按子文件夹（当类别）各多少张 */
 export interface FolderScan {
+  /** 图片张数；truncated 时是「至少这么多」 */
   total: number;
   folders: { name: string; count: number }[];
+  /** 不在子文件夹里的图（直接放在根目录，train/val 布局时直接放在 train/ 这种文件夹里） */
+  loose: number;
   /** 本身就是项目文件夹 */
   isProject: boolean;
+  /** 里面的项目文件夹（相对路径，最多 20 个）：整个跳过，图不算 */
+  projects: string[];
+  /** 图太多，数到 2 万张就停了 */
+  truncated: boolean;
 }
 
 export type ImageStatus = "todo" | "labeled" | "reviewed" | "skipped";
@@ -221,6 +228,8 @@ export interface Label {
   name: string;
   color: string;
   count: number;
+  /** 能参与训练的标注数：只算已标注、已审核的图（没确认的预标注、跳过的图不算），判断够不够训练用它 */
+  trainCount: number;
   /** 英文提示词（文本提示自动标注用），可为空 */
   prompt?: string;
   /** 识别说明（巡瞳 AI 按项目类别识别时用），可为空 */

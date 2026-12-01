@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { App, Button, Empty, Progress, Tag, Tooltip } from "antd";
 import { DeleteOutlined, FolderOpenOutlined, PlusOutlined } from "@ant-design/icons";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -53,14 +53,73 @@ export default function Home() {
     }
   };
 
+  // 选的文件夹里有项目（比如选了放项目的 文档/Wulabel）：问打开哪个，不提新建
+  const askWhichProject = (dir: string, projects: string[]) => {
+    const sep = dir.includes("\\") ? "\\" : "/";
+    const full = (rel: string) => dir.replace(/[\\/]+$/, "") + sep + rel;
+    if (projects.length === 1) {
+      modal.confirm({
+        title: t("打开项目「{name}」？", { name: projects[0] }),
+        okText: t("打开"),
+        cancelText: t("取消"),
+        onOk: () => openPath(full(projects[0])),
+      });
+      return;
+    }
+    const shown = projects.slice(0, 6);
+    const list = shown.join(t("、")) + (projects.length > shown.length ? t("等 {n} 个", { n: projects.length }) : "");
+    const dlg = modal.info({
+      title: t("这个文件夹里有项目：{list}，要打开哪个？", { list }),
+      closable: true,
+      okText: t("取消"),
+      content: (
+        <div className="row" style={{ flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          {projects.map((p) => (
+            <Button
+              key={p}
+              onClick={() => {
+                dlg.destroy();
+                openPath(full(p));
+              }}
+            >
+              {p}
+            </Button>
+          ))}
+        </div>
+      ),
+    });
+  };
+
+  // 选文件夹、看文件夹的这段时间不让重复点
+  const picking = useRef(false);
+  const [scanning, setScanning] = useState(false);
+
   const pickAndOpen = async () => {
+    if (picking.current) return;
+    picking.current = true;
+    try {
+      await pickAndOpenInner();
+    } finally {
+      picking.current = false;
+      setScanning(false);
+    }
+  };
+
+  const pickAndOpenInner = async () => {
     const dir = await open({ directory: true, title: t("选择项目文件夹") });
     if (typeof dir !== "string") return;
     try {
       setProject(await api.openProject(dir));
     } catch (e) {
-      // 不是项目但里面有图：问要不要用这些图新建项目；没有图（或本来就是项目、只是打不开）照常报错
+      // 不是项目但里面有图：问要不要用这些图新建项目；里面有项目就问打开哪个；
+      // 没有图（或本来就是项目、只是打不开）照常报错
+      setScanning(true);
       const scan = await api.scanFolder(dir).catch(() => null);
+      setScanning(false);
+      if (scan && !scan.isProject && scan.projects.length > 0) {
+        askWhichProject(dir, scan.projects);
+        return;
+      }
       if (!scan || scan.isProject || scan.total === 0) {
         message.error(errText(e));
         load();
@@ -70,7 +129,11 @@ export default function Home() {
         title: t("这个文件夹不是项目，用里面的图新建一个项目？"),
         content: (
           <div>
-            <div>{t("找到 {n} 张图片。建好项目后会自动导入，原来的文件夹不会被改动。", { n: scan.total })}</div>
+            <div>
+              {scan.truncated
+                ? t("至少找到 {n} 张图片。建好项目后会自动导入，原来的文件夹不会被改动。", { n: scan.total })
+                : t("找到 {n} 张图片。建好项目后会自动导入，原来的文件夹不会被改动。", { n: scan.total })}
+            </div>
             {scan.folders.length >= 2 && (
               <div className="muted" style={{ marginTop: 6 }}>
                 {t("图片按子文件夹分好了类的话，任务类型选「图像分类」，导入时可以直接按文件夹名标好。")}
@@ -120,8 +183,8 @@ export default function Home() {
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
         <h2 style={{ fontSize: 14, margin: 0 }}>{t("最近项目")}</h2>
         <div className="row">
-          <Button icon={<FolderOpenOutlined />} onClick={pickAndOpen}>
-            {t("打开项目…")}
+          <Button icon={<FolderOpenOutlined />} loading={scanning} onClick={pickAndOpen}>
+            {scanning ? t("正在查看文件夹…") : t("打开项目…")}
           </Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setShowNew(true)}>
             {t("新建项目")}

@@ -51,19 +51,34 @@ pub struct ImagePage {
     pub items: Vec<ImageItem>,
 }
 
-fn is_image(p: &Path) -> bool {
+pub fn is_image(p: &Path) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
         .map(|e| IMAGE_EXTS.contains(&e.to_ascii_lowercase().as_str()))
         .unwrap_or(false)
 }
 
-/// 展开用户选的文件和文件夹（文件夹递归查找图片）
+/// 隐藏文件夹（.cache、.git 等）
+pub fn is_hidden_dir(dir: &Path) -> bool {
+    dir.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'))
+}
+
+/// 别的项目文件夹（有 project.json）
+pub fn is_project_dir(dir: &Path) -> bool {
+    dir.join(crate::project::PROJECT_FILE).is_file()
+}
+
+/// 往下找图时整个跳过的子文件夹：隐藏文件夹、别的项目。选的文件夹本身不跳过（深度 0）
+pub fn skip_sub_dir(e: &walkdir::DirEntry) -> bool {
+    e.depth() > 0 && e.file_type().is_dir() && (is_hidden_dir(e.path()) || is_project_dir(e.path()))
+}
+
+/// 展开用户选的文件和文件夹（文件夹递归查找图片；下面的隐藏文件夹和别的项目整个跳过）
 pub fn collect(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for p in paths {
         if p.is_dir() {
-            for e in walkdir::WalkDir::new(p).follow_links(true).into_iter().flatten() {
+            for e in walkdir::WalkDir::new(p).follow_links(true).into_iter().filter_entry(|e| !skip_sub_dir(e)).flatten() {
                 if e.file_type().is_file() && is_image(e.path()) {
                     out.push(e.into_path());
                 }

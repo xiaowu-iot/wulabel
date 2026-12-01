@@ -107,6 +107,8 @@ export default function Data({ project }: { project: ProjectInfo }) {
   const [viewIndex, setViewIndex] = useState<number | null>(null);
   const [copyMode, setCopyMode] = useState(prefs.get("copyMode", "copy"));
   const [progress, setProgress] = useState<ImportProgress | null>(null);
+  // 导入前先看文件夹（数图、看子文件夹）：图多时要一会儿，弹窗里提示「正在查看文件夹…」
+  const [scanning, setScanning] = useState(false);
   // 导入图片时可以停止：off 不能停 / on 能停 / stopping 已点停止
   const [importStop, setImportStop] = useState<"off" | "on" | "stopping">("off");
   const [dragging, setDragging] = useState(false);
@@ -463,7 +465,7 @@ export default function Data({ project }: { project: ProjectInfo }) {
         const shown = scan.folders.slice(0, 6).map((f) => t("{name}（{n} 张）", { name: f.name, n: f.count }));
         const list = shown.join(t("、")) + (scan.folders.length > shown.length ? t("等 {n} 个", { n: scan.folders.length }) : "");
         // 直接放在这个文件夹里（不在子文件夹里）的图，按文件夹分类时不会导入
-        const loose = scan.total - scan.folders.reduce((a, f) => a + f.count, 0);
+        const loose = scan.loose;
         const dlg = modal.confirm({
           title: t("按文件夹名当类别直接标好？"),
           width: 520,
@@ -477,6 +479,11 @@ export default function Data({ project }: { project: ProjectInfo }) {
               {loose > 0 && (
                 <div className="muted" style={{ marginTop: 6 }}>
                   {t("另外有 {n} 张图不在子文件夹里，按文件夹分类时不会导入。", { n: loose })}
+                </div>
+              )}
+              {scan.truncated && (
+                <div className="muted" style={{ marginTop: 6 }}>
+                  {t("图很多，至少 {n} 张，上面的张数只数了一部分。", { n: scan.total })}
                 </div>
               )}
             </div>
@@ -512,18 +519,23 @@ export default function Data({ project }: { project: ProjectInfo }) {
   const importPaths = useCallback(
     async (paths: string[]) => {
       if (paths.length === 0 || importing.current) return;
+      let pick = "images" as "dataset" | "images" | null;
       if (isClsTask(project.task) && paths.length === 1) {
-        const scan = await api.scanFolder(paths[0]).catch(() => null);
-        if (scan && scan.folders.length >= 2) {
-          const pick = await askClassFolders(scan);
-          if (pick === null) return;
-          if (pick === "dataset") {
-            await importDatasetDir(paths[0]);
-            return;
-          }
+        // 看文件夹和问的这段时间也占着导入，免得重复点、重复拖进来
+        importing.current = true;
+        setScanning(true);
+        try {
+          const scan = await api.scanFolder(paths[0]).catch(() => null);
+          setScanning(false);
+          if (scan && scan.folders.length >= 2) pick = await askClassFolders(scan);
+        } finally {
+          setScanning(false);
+          importing.current = false;
         }
       }
-      await runImport(paths);
+      // 下面两个会自己占住导入（同步检查，中间没有 await，不会被别的导入插进来）
+      if (pick === "dataset") await importDatasetDir(paths[0]);
+      else if (pick === "images") await runImport(paths);
     },
     [project.task, askClassFolders, importDatasetDir, runImport],
   );
@@ -794,7 +806,7 @@ export default function Data({ project }: { project: ProjectInfo }) {
 
   // 下一步提示：按任务说怎么标；每个类别都标够了就改成去训练（门槛和标注页、训练页同一套）
   const { min } = readyOf(project.task);
-  const ready = allReady(project.task, labelList.map((l) => l.count));
+  const ready = allReady(project.task, labelList.map((l) => l.trainCount));
   const howTo =
     project.task === "classify"
       ? t("每张按数字键 1、2… 选类别，自动跳下一张")
@@ -1185,12 +1197,12 @@ export default function Data({ project }: { project: ProjectInfo }) {
       />
 
       <Modal
-        open={!!progress}
+        open={!!progress || scanning}
         closable={false}
         maskClosable={false}
         title={t("正在导入")}
         footer={
-          importStop === "off" ? null : (
+          scanning || importStop === "off" ? null : (
             <Button danger loading={importStop === "stopping"} onClick={stopImport}>
               {t("停止")}
             </Button>
@@ -1198,7 +1210,7 @@ export default function Data({ project }: { project: ProjectInfo }) {
         }
       >
         <Progress percent={progress && progress.total ? Math.floor((progress.done / progress.total) * 100) : 0} />
-        <div className="muted">{importText(progress)}</div>
+        <div className="muted">{scanning ? t("正在查看文件夹…") : importText(progress)}</div>
       </Modal>
 
       <Modal

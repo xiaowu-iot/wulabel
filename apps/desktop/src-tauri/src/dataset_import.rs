@@ -228,9 +228,15 @@ fn is_split_name(s: &str) -> bool {
     matches!(s.to_lowercase().as_str(), "train" | "training" | "val" | "valid" | "validation" | "test" | "testing")
 }
 
+/// 子文件夹（隐藏文件夹和别的项目不算，找图时也整个跳过）
 fn subdirs(dir: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = fs::read_dir(dir)
-        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir() && !images::is_hidden_dir(p) && !images::is_project_dir(p))
+                .collect()
+        })
         .unwrap_or_default();
     v.sort();
     v
@@ -258,23 +264,65 @@ pub struct FolderCount {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderScan {
+    /// 图片张数；truncated 时是「至少这么多」
     pub total: usize,
     pub folders: Vec<FolderCount>,
+    /// 直接放在根目录（train/val 布局时直接放在 train/ 这种文件夹里）、不属于哪个子文件夹的图
+    pub loose: usize,
     /// 本身就是项目文件夹（有 project.json）
     pub is_project: bool,
+    /// 里面的项目文件夹（相对路径，最多 SCAN_PROJECTS_MAX 个）：整个跳过，图不算
+    pub projects: Vec<String>,
+    /// 图太多，数到 SCAN_LIMIT 张就停了
+    pub truncated: bool,
 }
 
+/// 看文件夹时最多数这么多张图
+pub const SCAN_LIMIT: usize = 20000;
+const SCAN_PROJECTS_MAX: usize = 20;
+
 /// 看看文件夹里有多少图、按子文件夹各多少张：分类项目导入文件夹时问「按文件夹名当类别？」，
-/// 首页打开的不是项目时问「用这些图新建项目？」。分组和 read_cls 一致：train/val/test 下面那层才是类别，同名合并
+/// 首页打开的不是项目时问「用这些图新建项目？」。分组和 read_cls 一致：train/val/test 下面那层才是类别，同名合并。
+/// 隐藏文件夹（.cache 等）和里面的别的项目整个跳过，项目名记下来；数到 SCAN_LIMIT 张就停
 pub fn scan_folder(dir: &Path) -> FolderScan {
-    let files = all_images(dir);
+    scan_folder_with(dir, SCAN_LIMIT)
+}
+
+fn scan_folder_with(dir: &Path, limit: usize) -> FolderScan {
     let depth = if is_split_layout(&subdirs(dir)) { 1 } else { 0 };
     let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
-    for f in &files {
-        let Ok(rel) = f.strip_prefix(dir) else { continue };
+    let mut projects: Vec<String> = Vec::new();
+    let (mut total, mut loose, mut truncated) = (0usize, 0usize, false);
+    let walker = walkdir::WalkDir::new(dir).follow_links(true).sort_by_file_name().into_iter().filter_entry(|e| {
+        if e.depth() == 0 || !e.file_type().is_dir() {
+            return true;
+        }
+        if images::is_hidden_dir(e.path()) {
+            return false;
+        }
+        if images::is_project_dir(e.path()) {
+            if projects.len() < SCAN_PROJECTS_MAX {
+                let rel = e.path().strip_prefix(dir).unwrap_or(e.path());
+                projects.push(rel.to_string_lossy().into_owned());
+            }
+            return false;
+        }
+        true
+    });
+    for e in walker.flatten() {
+        if !e.file_type().is_file() || !images::is_image(e.path()) {
+            continue;
+        }
+        if total >= limit {
+            truncated = true;
+            break;
+        }
+        total += 1;
+        let Ok(rel) = e.path().strip_prefix(dir) else { continue };
         let parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
         // 最后一段是文件名；直接放在根目录（或 train/ 下面）的图不属于哪个类别
         if parts.len() <= depth + 1 {
+            loose += 1;
             continue;
         }
         let name = parts[depth].trim().to_string();
@@ -284,9 +332,12 @@ pub fn scan_folder(dir: &Path) -> FolderScan {
         *counts.entry(name).or_default() += 1;
     }
     FolderScan {
-        total: files.len(),
+        total,
         folders: counts.into_iter().map(|(name, count)| FolderCount { name, count }).collect(),
-        is_project: dir.join(crate::project::PROJECT_FILE).is_file(),
+        loose,
+        is_project: images::is_project_dir(dir),
+        projects,
+        truncated,
     }
 }
 
@@ -746,7 +797,7 @@ mod tests {
         assert_eq!(yaml_names("names:\n  1: bus\n  0: 'car'\nnc: 2\n"), vec!["car", "bus"]);
     }
 
-    /// 按子文件夹数图：根目录散放的图只算总数，隐藏文件夹不当类别；train/val 下面那层才是类别，同名合并
+    /// 按子文件夹数图：根目录散放的图算 loose，隐藏文件夹整个跳过；train/val 下面那层才是类别，同名合并
     #[test]
     fn scan_folder_counts() {
         let base = temp("scan");
@@ -759,24 +810,61 @@ mod tests {
             touch(f);
         }
         let s = scan_folder(&base.join("plain"));
-        assert_eq!(s.total, 5);
-        assert!(!s.is_project);
+        assert_eq!((s.total, s.loose), (4, 1));
+        assert!(!s.is_project && !s.truncated && s.projects.is_empty());
         assert_eq!(
             s.folders,
             vec![FolderCount { name: "bad".into(), count: 1 }, FolderCount { name: "ok".into(), count: 2 }]
         );
-        for f in ["split/train/cat/x.jpg", "split/val/cat/y.jpg", "split/val/dog/z.jpg"] {
+        for f in ["split/train/cat/x.jpg", "split/val/cat/y.jpg", "split/val/dog/z.jpg", "split/val/w.jpg", "split/.cache/t.jpg"] {
             touch(f);
         }
         let s = scan_folder(&base.join("split"));
-        assert_eq!(s.total, 3);
+        assert_eq!((s.total, s.loose), (4, 1));
         assert_eq!(
             s.folders,
             vec![FolderCount { name: "cat".into(), count: 2 }, FolderCount { name: "dog".into(), count: 1 }]
         );
         assert_eq!(read_cls(&base.join("split")).len(), 3);
         let s = scan_folder(&base.join("nothing"));
-        assert_eq!((s.total, s.folders.len()), (0, 0));
+        assert_eq!((s.total, s.folders.len(), s.loose), (0, 0, 0));
+        // 数到上限就停，标上 truncated
+        let s = scan_folder_with(&base.join("plain"), 2);
+        assert_eq!(s.total, 2);
+        assert!(s.truncated);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    /// 项目的上一层文件夹（比如 文档/Wulabel）：里面的项目整个跳过、记下名字，图和 .cache 缩略图都不算
+    #[test]
+    fn scan_folder_skips_projects() {
+        let base = temp("scan-projects");
+        let parent = base.join("Wulabel");
+        fs::create_dir_all(&parent).unwrap();
+        for name in ["车辆", "行人"] {
+            let pd = parent.join(name);
+            fs::create_dir_all(pd.join("images")).unwrap();
+            fs::create_dir_all(pd.join(".cache/thumbs")).unwrap();
+            fs::write(pd.join(crate::project::PROJECT_FILE), b"{}").unwrap();
+            fs::write(pd.join("images/a.jpg"), b"").unwrap();
+            fs::write(pd.join(".cache/thumbs/a.jpg"), b"").unwrap();
+        }
+        fs::create_dir_all(parent.join("别的")).unwrap();
+        fs::write(parent.join("别的/x.jpg"), b"").unwrap();
+        let s = scan_folder(&parent);
+        // 按文件名排序（字节序）
+        assert_eq!(s.projects, vec!["行人".to_string(), "车辆".to_string()]);
+        assert_eq!(s.total, 1);
+        assert!(!s.is_project);
+        // 普通导入也一样跳过项目和隐藏文件夹
+        assert_eq!(images::collect(&[parent.clone()]), vec![parent.join("别的").join("x.jpg")]);
+        // 选的就是项目里的 images 文件夹（或项目本身）照常能找到图，.cache 不算
+        let pd = parent.join("车辆");
+        assert_eq!(images::collect(&[pd.join("images")]), vec![pd.join("images").join("a.jpg")]);
+        assert_eq!(images::collect(&[pd.clone()]), vec![pd.join("images").join("a.jpg")]);
+        let s = scan_folder(&pd);
+        assert!(s.is_project && s.projects.is_empty());
+        assert_eq!(s.total, 1);
         let _ = fs::remove_dir_all(base);
     }
 

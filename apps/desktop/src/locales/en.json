@@ -1944,5 +1944,10 @@
   "图片较少，建议每个类别最好标 {good} 张、至少 {min} 张再训练。": "Few images. Ideally label {good} images per class (at least {min}) before training.",
   "图片较少，建议每个类别最好标 {good} 个目标、至少 {min} 个再训练。": "Few images. Ideally label {good} objects per class (at least {min}) before training.",
   "图片较少，建议每个类别最好标 {good} 个框、至少 {min} 个再训练。": "Few images. Ideally label {good} boxes per class (at least {min}) before training.",
-  "用 CPU 训练会很慢，几百张图可能要几个小时。建议先用推荐的模型、少一些轮数试一次": "Training on CPU is very slow; a few hundred images can take hours. Try the recommended model with fewer epochs first"
+  "用 CPU 训练会很慢，几百张图可能要几个小时。建议先用推荐的模型、少一些轮数试一次": "Training on CPU is very slow; a few hundred images can take hours. Try the recommended model with fewer epochs first",
+  "正在查看文件夹…": "Checking the folder…",
+  "打开项目「{name}」？": "Open project \"{name}\"?",
+  "这个文件夹里有项目：{list}，要打开哪个？": "This folder contains projects: {list}. Which one do you want to open?",
+  "至少找到 {n} 张图片。建好项目后会自动导入，原来的文件夹不会被改动。": "Found at least {n} images. They'll be imported automatically after the project is created; the original folder won't be changed.",
+  "图很多，至少 {n} 张，上面的张数只数了一部分。": "Lots of images (at least {n}); the counts above only cover part of them."
 }

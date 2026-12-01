@@ -606,10 +606,18 @@ export default function Settings() {
                 </div>
                 <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
                   <span style={{ whiteSpace: "nowrap" }}>{t("安装位置")}</span>
-                  <Input size="small" value={root} placeholder={t("默认：系统的本机数据目录（C 盘）")} onChange={(e) => setRoot(e.target.value)} />
+                  {/* 安装中不能改位置：装到一半换地方，装好的和记下的位置对不上 */}
+                  <Input
+                    size="small"
+                    value={root}
+                    disabled={installing}
+                    placeholder={t("默认：系统的本机数据目录（C 盘）")}
+                    onChange={(e) => setRoot(e.target.value)}
+                  />
                   <Button
                     size="small"
                     icon={<FolderOpenOutlined />}
+                    disabled={installing}
                     onClick={async () => {
                       const d = await open({ directory: true, title: t("选择训练环境安装位置（建议空间大的盘）") });
                       // 选完就保存，不用再点「保存」
@@ -619,7 +627,11 @@ export default function Settings() {
                       }
                     }}
                   />
-                  <Button size="small" disabled={(root.trim() || null) === (st.settings.envRoot || null)} onClick={() => saveSettings({ envRoot: root.trim() || null })}>
+                  <Button
+                    size="small"
+                    disabled={installing || (root.trim() || null) === (st.settings.envRoot || null)}
+                    onClick={() => saveSettings({ envRoot: root.trim() || null })}
+                  >
                     {t("保存")}
                   </Button>
                 </div>
