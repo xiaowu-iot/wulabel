@@ -2008,5 +2008,7 @@
   "全部类别都训练": "Train all classes",
   "{name}（{n} 个框）": "{name} ({n} boxes)",
   "没训练的类别：{list}": "Classes not trained: {list}",
-  "跳过 {n} 类": "Skipped {n}"
+  "跳过 {n} 类": "Skipped {n}",
+  "训练页新增「这次不训练的类别」：标得太少、暂时不想要的类别先跳过，标注都留着，标够了再一起训；类别太少的提醒里也能一键跳过。": "The Train page has a new \"Classes to skip this time\" option: skip classes that have too few labels or that you don't need yet; the annotations stay, so you can train them later once there are enough. The \"too few labels\" reminder can also skip them in one click.",
+  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Fixed: importing an external model (ONNX) failed with \"emit() got multiple values for argument 'kind'\"."
 }

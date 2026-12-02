@@ -2008,5 +2008,7 @@
   "全部类别都训练": "Entraîner toutes les classes",
   "{name}（{n} 个框）": "{name} ({n} cadres)",
   "没训练的类别：{list}": "Classes non entraînées : {list}",
-  "跳过 {n} 类": "{n} ignorées"
+  "跳过 {n} 类": "{n} ignorées",
+  "训练页新增「这次不训练的类别」：标得太少、暂时不想要的类别先跳过，标注都留着，标够了再一起训；类别太少的提醒里也能一键跳过。": "La page Entraînement propose « Classes à ne pas entraîner cette fois » : ignorez les classes trop peu annotées ou dont vous n'avez pas encore besoin ; les annotations restent et vous les entraînerez plus tard. L'avertissement « trop peu annotées » permet aussi de les ignorer en un clic.",
+  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Corrigé : l'import d'un modèle externe (ONNX) échouait avec « emit() got multiple values for argument 'kind' »."
 }

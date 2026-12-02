@@ -2008,5 +2008,7 @@
   "全部类别都训练": "Huấn luyện tất cả các lớp",
   "{name}（{n} 个框）": "{name} ({n} khung)",
   "没训练的类别：{list}": "Lớp không huấn luyện: {list}",
-  "跳过 {n} 类": "Bỏ qua {n} lớp"
+  "跳过 {n} 类": "Bỏ qua {n} lớp",
+  "训练页新增「这次不训练的类别」：标得太少、暂时不想要的类别先跳过，标注都留着，标够了再一起训；类别太少的提醒里也能一键跳过。": "Trang huấn luyện có thêm \"Lớp không huấn luyện lần này\": bỏ qua các lớp có quá ít nhãn hoặc tạm thời chưa cần, nhãn vẫn giữ nguyên, đủ rồi thì huấn luyện cùng; lời nhắc lớp quá ít nhãn cũng có nút bỏ qua nhanh.",
+  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Sửa lỗi: nhập mô hình ngoài (ONNX) bị báo lỗi \"emit() got multiple values for argument 'kind'\"."
 }

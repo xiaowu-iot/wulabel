@@ -2008,5 +2008,7 @@
   "全部类别都训练": "Latih semua kelas",
   "{name}（{n} 个框）": "{name} ({n} kotak)",
   "没训练的类别：{list}": "Kelas yang tidak dilatih: {list}",
-  "跳过 {n} 类": "{n} dilewati"
+  "跳过 {n} 类": "{n} dilewati",
+  "训练页新增「这次不训练的类别」：标得太少、暂时不想要的类别先跳过，标注都留着，标够了再一起训；类别太少的提醒里也能一键跳过。": "Halaman pelatihan punya opsi baru \"Kelas yang tidak dilatih kali ini\": lewati kelas yang anotasinya terlalu sedikit atau belum diperlukan; anotasi tetap ada dan bisa dilatih bersama nanti. Peringatan kelas yang terlalu sedikit juga bisa langsung melewatinya dengan satu klik.",
+  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Diperbaiki: mengimpor model eksternal (ONNX) gagal dengan galat \"emit() got multiple values for argument 'kind'\"."
 }
