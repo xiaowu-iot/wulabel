@@ -1993,5 +1993,11 @@
   "点上面「查看和调整」分出一些验证集。": "Klik \"Lihat dan atur\" di atas untuk membagi sebagian set validasi.",
   "没有验证集": "Tidak ada set validasi",
   "版本「{name}」：共 {n} 张，训练 / 验证 / 测试 {train} / {val} / {test}": "Versi \"{name}\": total {n} gambar, pelatihan / validasi / uji {train} / {val} / {test}",
-  "训练集（没有验证集，分数偏高）": "Set pelatihan (tanpa set validasi, skor terlalu tinggi)"
+  "训练集（没有验证集，分数偏高）": "Set pelatihan (tanpa set validasi, skor terlalu tinggi)",
+  "导入更省事：照片按子文件夹放好（比如「合格」「不合格」）可以直接按文件夹分类导入；打开照片文件夹会提示新建项目；空项目有导入卡片，每一步做完提示下一步。": "Impor lebih mudah: foto yang sudah dipisah per subfolder (misalnya \"Lolos\" dan \"Cacat\") bisa langsung diimpor dengan satu folder per kelas; membuka folder foto akan menawarkan membuat proyek; proyek kosong menampilkan kartu impor, dan setiap langkah menunjukkan langkah berikutnya.",
+  "标注页新增「这张没有目标（合格），下一张」和「不要这张」按钮；类别后面显示已标张数（如 12/30），标够了提示去训练；在框里按住拖照样能画新框，刚画的框拉边角就能调大小。": "Halaman anotasi punya tombol baru \"Tanpa objek (lolos), berikutnya\" dan \"Buang gambar ini\"; setiap kelas menampilkan jumlah gambar yang sudah dianotasi (misalnya 12/30) dan menyarankan pelatihan bila sudah cukup; menyeret di dalam kotak yang ada tetap menggambar kotak baru, dan kotak yang baru digambar bisa diubah ukurannya lewat sudutnya.",
+  "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "Hasil pra-anotasi baru dihitung sudah dianotasi setelah dikonfirmasi dengan Enter; setelah pra-anotasi massal, gambar bisa diperiksa satu per satu, thumbnail diberi titik kuning, dan ada filter \"Pra-anotasi menunggu konfirmasi\".",
+  "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "Pelatihan, evaluasi, dan deploy secara bawaan memakai model yang direkomendasikan dan hasil pelatihan terbaik; tanpa set validasi, aplikasi memberi tahu dan menawarkan \"Bagi set validasi\"; hasil evaluasi disertai saran konkret; rasio latih, validasi, dan uji otomatis berjumlah 100%.",
+  "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "Paket layanan inferensi mendukung unggah gambar lewat formulir, sehingga halaman web, mini program, dan aplikasi bisa langsung memanggil API pengenalan; halaman Deploy menampilkan alamat API untuk pengembang dengan tombol salin.",
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "Pembaruan otomatis kini diunduh dari GitHub; jika instalasi lingkungan pelatihan gagal, aplikasi memberi solusi sesuai penyebabnya; format yang dilewati seperti HEIC dari iPhone dijelaskan alasannya."
 }

@@ -1993,5 +1993,11 @@
   "点上面「查看和调整」分出一些验证集。": "Clique em \"Ver e ajustar\" acima para separar um conjunto de validação.",
   "没有验证集": "Sem conjunto de validação",
   "版本「{name}」：共 {n} 张，训练 / 验证 / 测试 {train} / {val} / {test}": "Versão \"{name}\": {n} imagens no total, treino / validação / teste {train} / {val} / {test}",
-  "训练集（没有验证集，分数偏高）": "Conjunto de treino (sem validação, pontuação alta demais)"
+  "训练集（没有验证集，分数偏高）": "Conjunto de treino (sem validação, pontuação alta demais)",
+  "导入更省事：照片按子文件夹放好（比如「合格」「不合格」）可以直接按文件夹分类导入；打开照片文件夹会提示新建项目；空项目有导入卡片，每一步做完提示下一步。": "Importar ficou mais fácil: fotos organizadas em subpastas (ex.: \"OK\" e \"Defeito\") podem ser importadas diretamente com uma pasta por classe; abrir uma pasta de fotos sugere criar um projeto; projetos vazios mostram um cartão de importação e cada etapa indica a próxima.",
+  "标注页新增「这张没有目标（合格），下一张」和「不要这张」按钮；类别后面显示已标张数（如 12/30），标够了提示去训练；在框里按住拖照样能画新框，刚画的框拉边角就能调大小。": "A página de anotação tem os novos botões \"Sem objetos (OK), próxima\" e \"Descartar esta imagem\"; cada classe mostra quantas imagens estão anotadas (ex.: 12/30) e sugere treinar quando houver o suficiente; dá para desenhar uma caixa nova arrastando dentro de uma existente e redimensionar a caixa recém-desenhada pelos cantos.",
+  "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "As pré-anotações só contam como anotadas depois de confirmar com Enter; após pré-anotar em lote, é possível revisar as imagens uma a uma, as miniaturas ganham um ponto amarelo e há o filtro \"Pré-anotações a confirmar\".",
+  "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "Treino, avaliação e implantação usam por padrão o modelo recomendado e o melhor treino; sem conjunto de validação o app avisa e oferece \"Separar validação\"; a avaliação traz sugestões concretas; as proporções de treino, validação e teste sempre somam 100%.",
+  "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "O pacote de serviço de inferência aceita envio de imagens por formulário, então páginas web, miniprogramas e apps podem chamar a API de reconhecimento diretamente; a página Implantar mostra o endereço da API para desenvolvedores com botão de copiar.",
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "A atualização automática agora é baixada do GitHub; quando a instalação do ambiente de treino falha, o app sugere uma solução conforme a causa; formatos ignorados como HEIC do iPhone são explicados."
 }

@@ -1993,5 +1993,11 @@
   "点上面「查看和调整」分出一些验证集。": "Click \"View and adjust\" above to split off a val set.",
   "没有验证集": "No val set",
   "版本「{name}」：共 {n} 张，训练 / 验证 / 测试 {train} / {val} / {test}": "Version \"{name}\": {n} images, train / val / test {train} / {val} / {test}",
-  "训练集（没有验证集，分数偏高）": "Training set (no val set, scores too high)"
+  "训练集（没有验证集，分数偏高）": "Training set (no val set, scores too high)",
+  "导入更省事：照片按子文件夹放好（比如「合格」「不合格」）可以直接按文件夹分类导入；打开照片文件夹会提示新建项目；空项目有导入卡片，每一步做完提示下一步。": "Easier importing: photos sorted into subfolders (e.g. \"OK\" and \"Defect\") can be imported with each folder as a class; opening a photo folder offers to create a project; empty projects show an import card, and each step points you to the next.",
+  "标注页新增「这张没有目标（合格），下一张」和「不要这张」按钮；类别后面显示已标张数（如 12/30），标够了提示去训练；在框里按住拖照样能画新框，刚画的框拉边角就能调大小。": "The Annotate page has new \"Nothing here (OK), next image\" and \"Discard this image\" buttons; each class shows how many images are labeled (e.g. 12/30) and suggests training once there are enough; you can start a new box by dragging inside an existing one, and drag the corners of the box you just drew to resize it.",
+  "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "Pre-labels only count as labeled after you press Enter to confirm; after batch pre-labeling you can check images one by one, thumbnails get a yellow dot, and you can filter by \"Pre-labels to confirm\".",
+  "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "Training, evaluation and deployment default to the recommended model and the best training run; without a validation set the app says so and offers \"Split off a val set\"; evaluation results come with concrete suggestions; train/val/test ratios always add up to 100%.",
+  "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "The inference service package accepts form uploads, so web pages, mini programs and apps can call the recognition API directly; the Deploy page shows the developer API address with a copy button.",
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "Auto-update now downloads from GitHub; when installing the training environment fails, the app suggests a fix based on the cause; skipped formats such as iPhone HEIC are explained."
 }
