@@ -1999,5 +1999,14 @@
   "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "Las preanotaciones solo cuentan como anotadas tras confirmarlas con Enter; después de preanotar por lotes puedes revisar las imágenes una a una, las miniaturas llevan un punto amarillo y puedes filtrar por «Preanotaciones por confirmar».",
   "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "El entrenamiento, la evaluación y el despliegue usan por defecto el modelo recomendado y el mejor entrenamiento; sin conjunto de validación la aplicación lo indica y ofrece «Separar validación»; la evaluación incluye sugerencias concretas; las proporciones de entrenamiento, validación y prueba siempre suman 100 %.",
   "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "El paquete de servicio de inferencia admite subir imágenes por formulario, así que páginas web, miniprogramas y apps pueden llamar directamente a la API de reconocimiento; la página Desplegar muestra la dirección de la API para desarrolladores con un botón para copiarla.",
-  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "La actualización automática ahora se descarga desde GitHub; si falla la instalación del entorno de entrenamiento se propone una solución según la causa; se explica por qué se omiten formatos como HEIC del iPhone."
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "La actualización automática ahora se descarga desde GitHub; si falla la instalación del entorno de entrenamiento se propone una solución según la causa; se explica por qué se omiten formatos como HEIC del iPhone.",
+  "这次不训练的类别": "Clases que no se entrenan esta vez",
+  "一时凑不够的，可以这次先不训练这些类别：标注都留着，标够了再一起训": "Si todavía no puedes anotar suficientes, no entrenes estas clases esta vez: las anotaciones se conservan y podrás entrenarlas más adelante cuando haya suficientes",
+  "已把这些类别放进「这次不训练的类别」，确认后再点开始训练": "Estas clases se añadieron a «Clases que no se entrenan esta vez». Revisa y vuelve a pulsar Iniciar entrenamiento",
+  "这次先不训练这些类别": "No entrenar estas clases esta vez",
+  "标得太少、暂时不想要的类别先跳过：标注都留着，只是这次不参与训练，训出的模型也不认这些类别。检测类项目里这些目标会当成背景": "Omite las clases con muy pocas anotaciones o que aún no necesitas: las anotaciones se conservan, solo no se usan en este entrenamiento y el modelo no reconocerá esas clases. En proyectos de tipo detección esos objetos se tratan como fondo",
+  "全部类别都训练": "Entrenar todas las clases",
+  "{name}（{n} 个框）": "{name} ({n} cuadros)",
+  "没训练的类别：{list}": "Clases no entrenadas: {list}",
+  "跳过 {n} 类": "{n} omitidas"
 }

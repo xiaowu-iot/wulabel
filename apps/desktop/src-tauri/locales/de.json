@@ -497,5 +497,6 @@
   "打不开这个文件：{path}": "Diese Datei lässt sich nicht öffnen: {path}",
   "没有能导入的图片。{hint}": "Keine importierbaren Bilder. {hint}",
   "跳过 {n} 张 HEIC 等格式（苹果手机格式），暂不支持。可以在手机「设置 → 相机 → 格式」里选「兼容性最佳」，或者先转成 JPG": "{n} Bilder im HEIC- oder ähnlichen Format (iPhone-Format) übersprungen, noch nicht unterstützt. Wählen Sie auf dem iPhone unter „Einstellungen → Kamera → Formate“ die Option „Maximale Kompatibilität“ oder konvertieren Sie die Bilder zuerst in JPG",
-  "跳过 {n} 张 {exts} 格式的图，暂不支持，先转成 JPG 再导入": "{n} Bilder im Format {exts} übersprungen, noch nicht unterstützt. Konvertieren Sie sie zuerst in JPG und importieren Sie sie dann"
+  "跳过 {n} 张 {exts} 格式的图，暂不支持，先转成 JPG 再导入": "{n} Bilder im Format {exts} übersprungen, noch nicht unterstützt. Konvertieren Sie sie zuerst in JPG und importieren Sie sie dann",
+  "至少要留一个类别训练": "Mindestens eine Klasse muss trainiert werden"
 }

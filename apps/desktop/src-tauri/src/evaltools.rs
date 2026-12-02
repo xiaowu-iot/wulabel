@@ -341,7 +341,12 @@ pub fn evaluate_run(
     let _ = fs::remove_dir_all(&ds);
     let format = if crate::project::is_classify(&p.meta.task) { Format::Cls } else { Format::Coco };
     log(t!("导出当前数据…"));
-    let opts = ExportOptions { format, out_dir: ds.clone(), only_reviewed: false, ratios: [0.8, 0.2, 0.0], copy_files: false };
+    // 训练时跳过的类别，重新评估时也跳过（模型里没有这些类别）
+    let skip_classes: Vec<String> = run.config["skipClasses"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    let opts = ExportOptions { format, out_dir: ds.clone(), only_reviewed: false, ratios: [0.8, 0.2, 0.0], copy_files: false, skip_classes };
     let res = dataset::export(p, &opts, &|done, total| progress("export", done, total))?;
     progress("load", 0, 0);
     let cfg = serde_json::json!({ "dataset": ds, "out": dir, "weights": weights, "classes": res.classes });

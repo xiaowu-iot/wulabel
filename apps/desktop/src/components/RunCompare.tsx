@@ -37,6 +37,7 @@ export default function RunCompare({ runs, task, open, onClose }: { runs: RunInf
     ? [
         { key: "model", name: t("模型"), values: details.map((d) => modelName(d.run)) },
         { key: "data", name: t("训练数据"), values: details.map((d) => d.run.config?.versionName ?? t("当前数据")) },
+        { key: "skip", name: t("这次不训练的类别"), values: details.map((d) => d.run.config?.skipClasses?.join("、") || "—") },
         { key: "base", name: t("起点"), values: details.map((d) => (d.run.config?.baseRunName ? t("接着 {name}", { name: d.run.config.baseRunName }) : t("预训练权重"))) },
         {
           key: "aug",

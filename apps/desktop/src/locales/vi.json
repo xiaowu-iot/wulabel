@@ -1999,5 +1999,14 @@
   "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "Kết quả gán nhãn trước chỉ được tính là đã gán nhãn sau khi nhấn Enter xác nhận; sau khi gán nhãn trước hàng loạt có thể kiểm tra từng ảnh, ảnh thu nhỏ có chấm vàng và có thể lọc theo \"Nhãn trước chờ xác nhận\".",
   "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "Huấn luyện, đánh giá và triển khai mặc định dùng mô hình được đề xuất và lần huấn luyện tốt nhất; khi không có tập kiểm định, ứng dụng nói rõ và đưa ra nút \"Tách tập kiểm định\"; dưới kết luận đánh giá có gợi ý cụ thể; tỷ lệ huấn luyện, kiểm định, kiểm thử tự cộng đủ 100%.",
   "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "Gói dịch vụ suy luận hỗ trợ tải ảnh lên qua biểu mẫu, nên trang web, mini app và ứng dụng có thể gọi trực tiếp API nhận dạng; trang triển khai hiển thị địa chỉ API cho nhà phát triển, sao chép bằng một cú nhấp.",
-  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "Tự động cập nhật nay tải từ GitHub; khi cài môi trường huấn luyện thất bại, ứng dụng gợi ý cách xử lý theo nguyên nhân; giải thích lý do khi bỏ qua các định dạng như HEIC của iPhone."
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "Tự động cập nhật nay tải từ GitHub; khi cài môi trường huấn luyện thất bại, ứng dụng gợi ý cách xử lý theo nguyên nhân; giải thích lý do khi bỏ qua các định dạng như HEIC của iPhone.",
+  "这次不训练的类别": "Lớp không huấn luyện lần này",
+  "一时凑不够的，可以这次先不训练这些类别：标注都留着，标够了再一起训": "Nếu chưa gán nhãn đủ, lần này có thể chưa huấn luyện các lớp này: nhãn vẫn giữ nguyên, đủ rồi thì huấn luyện cùng",
+  "已把这些类别放进「这次不训练的类别」，确认后再点开始训练": "Đã đưa các lớp này vào \"Lớp không huấn luyện lần này\". Kiểm tra rồi bấm Bắt đầu huấn luyện lại",
+  "这次先不训练这些类别": "Lần này chưa huấn luyện các lớp này",
+  "标得太少、暂时不想要的类别先跳过：标注都留着，只是这次不参与训练，训出的模型也不认这些类别。检测类项目里这些目标会当成背景": "Bỏ qua các lớp có quá ít nhãn hoặc tạm thời chưa cần: nhãn vẫn giữ nguyên, chỉ không dùng cho lần huấn luyện này, mô hình huấn luyện ra sẽ không nhận các lớp này. Ở dự án loại phát hiện, các đối tượng này được coi là nền",
+  "全部类别都训练": "Huấn luyện tất cả các lớp",
+  "{name}（{n} 个框）": "{name} ({n} khung)",
+  "没训练的类别：{list}": "Lớp không huấn luyện: {list}",
+  "跳过 {n} 类": "Bỏ qua {n} lớp"
 }

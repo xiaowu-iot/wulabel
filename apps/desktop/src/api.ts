@@ -372,6 +372,8 @@ export interface TrainConfig {
   engine?: "torchvision" | "ultralytics";
   /** Ultralytics 的「更多参数」：一行一个 key=value */
   extra?: string | null;
+  /** 这次不训练的类别（类别名）：标注还在，只是这次不参与训练 */
+  skipClasses?: string[];
 }
 
 /** 数据增强参数（和 worker 的 augment.py 一致） */

@@ -1999,5 +1999,14 @@
   "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "Hasil pra-anotasi baru dihitung sudah dianotasi setelah dikonfirmasi dengan Enter; setelah pra-anotasi massal, gambar bisa diperiksa satu per satu, thumbnail diberi titik kuning, dan ada filter \"Pra-anotasi menunggu konfirmasi\".",
   "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "Pelatihan, evaluasi, dan deploy secara bawaan memakai model yang direkomendasikan dan hasil pelatihan terbaik; tanpa set validasi, aplikasi memberi tahu dan menawarkan \"Bagi set validasi\"; hasil evaluasi disertai saran konkret; rasio latih, validasi, dan uji otomatis berjumlah 100%.",
   "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "Paket layanan inferensi mendukung unggah gambar lewat formulir, sehingga halaman web, mini program, dan aplikasi bisa langsung memanggil API pengenalan; halaman Deploy menampilkan alamat API untuk pengembang dengan tombol salin.",
-  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "Pembaruan otomatis kini diunduh dari GitHub; jika instalasi lingkungan pelatihan gagal, aplikasi memberi solusi sesuai penyebabnya; format yang dilewati seperti HEIC dari iPhone dijelaskan alasannya."
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "Pembaruan otomatis kini diunduh dari GitHub; jika instalasi lingkungan pelatihan gagal, aplikasi memberi solusi sesuai penyebabnya; format yang dilewati seperti HEIC dari iPhone dijelaskan alasannya.",
+  "这次不训练的类别": "Kelas yang tidak dilatih kali ini",
+  "一时凑不够的，可以这次先不训练这些类别：标注都留着，标够了再一起训": "Kalau belum bisa menganotasi cukup banyak, kelas-kelas ini tidak usah dilatih dulu kali ini: anotasinya tetap ada, latih bersama nanti kalau sudah cukup",
+  "已把这些类别放进「这次不训练的类别」，确认后再点开始训练": "Kelas-kelas ini sudah dimasukkan ke \"Kelas yang tidak dilatih kali ini\". Periksa, lalu klik Mulai pelatihan lagi",
+  "这次先不训练这些类别": "Kali ini jangan latih kelas-kelas ini",
+  "标得太少、暂时不想要的类别先跳过：标注都留着，只是这次不参与训练，训出的模型也不认这些类别。检测类项目里这些目标会当成背景": "Lewati kelas yang anotasinya terlalu sedikit atau belum diperlukan: anotasi tetap ada, hanya tidak dipakai pada pelatihan ini, dan model yang dihasilkan tidak mengenali kelas-kelas ini. Pada proyek jenis deteksi, objek-objek ini dianggap latar belakang",
+  "全部类别都训练": "Latih semua kelas",
+  "{name}（{n} 个框）": "{name} ({n} kotak)",
+  "没训练的类别：{list}": "Kelas yang tidak dilatih: {list}",
+  "跳过 {n} 类": "{n} dilewati"
 }

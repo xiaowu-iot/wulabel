@@ -49,6 +49,9 @@ pub struct TrainConfig {
     /// Ultralytics 的「更多参数」：一行一个 key=value，原样交给训练
     #[serde(default)]
     pub extra: Option<String>,
+    /// 这次不训练的类别（类别名）：标注还在，只是这次导出数据集时去掉
+    #[serde(default)]
+    pub skip_classes: Vec<String>,
 }
 
 fn default_engine() -> String {
@@ -332,7 +335,7 @@ pub fn start(
     let ds = dir.join("dataset");
     // 分类项目导出分类文件夹，其他任务导出 COCO（框、多边形、关键点都在里面）
     let format = if crate::project::is_classify(&p.meta.task) { Format::Cls } else { Format::Coco };
-    let opts = ExportOptions { format, out_dir: ds.clone(), only_reviewed: cfg.only_reviewed, ratios: cfg.ratios, copy_files: false };
+    let opts = ExportOptions { format, out_dir: ds.clone(), only_reviewed: cfg.only_reviewed, ratios: cfg.ratios, copy_files: false, skip_classes: cfg.skip_classes.clone() };
     let res = match cfg.version {
         Some(v) => dataset::export_version(&p, v, &opts, prepare),
         None => dataset::export(&p, &opts, prepare),
@@ -361,7 +364,7 @@ pub fn start(
     // Ultralytics 训练检测、分割、关键点用 YOLO 格式（再导一份，划分和上面一样）；分类直接用分类文件夹。COCO 那份留给评估
     let ds_yolo = dir.join("dataset_yolo");
     if ultra && !crate::project::is_classify(&p.meta.task) {
-        let yopts = ExportOptions { format: Format::Yolo, out_dir: ds_yolo.clone(), only_reviewed: cfg.only_reviewed, ratios: cfg.ratios, copy_files: false };
+        let yopts = ExportOptions { format: Format::Yolo, out_dir: ds_yolo.clone(), only_reviewed: cfg.only_reviewed, ratios: cfg.ratios, copy_files: false, skip_classes: cfg.skip_classes.clone() };
         match cfg.version {
             Some(v) => dataset::export_version(&p, v, &yopts, &|_, _| {}),
             None => dataset::export(&p, &yopts, &|_, _| {}),

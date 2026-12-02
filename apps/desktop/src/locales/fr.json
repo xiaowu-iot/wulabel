@@ -1999,5 +1999,14 @@
   "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "Les pré-annotations ne comptent comme annotées qu'après confirmation avec Entrée ; après une pré-annotation par lot, on peut vérifier les images une par une, les miniatures portent un point jaune et on peut filtrer sur « Pré-annotation à vérifier ».",
   "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "L'entraînement, l'évaluation et le déploiement utilisent par défaut le modèle recommandé et le meilleur entraînement ; sans jeu de validation, l'application le signale et propose « Découper un jeu de validation » ; l'évaluation donne des suggestions concrètes ; les proportions entraînement/validation/test totalisent toujours 100 %.",
   "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "Le package de service d'inférence accepte l'envoi d'images par formulaire : pages web, mini-programmes et applications peuvent appeler directement l'API de reconnaissance ; la page Déploiement affiche l'adresse de l'API pour les développeurs, avec un bouton de copie.",
-  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "La mise à jour automatique se télécharge désormais depuis GitHub ; en cas d'échec de l'installation de l'environnement d'entraînement, une solution est proposée selon la cause ; les formats ignorés comme le HEIC de l'iPhone sont expliqués."
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "La mise à jour automatique se télécharge désormais depuis GitHub ; en cas d'échec de l'installation de l'environnement d'entraînement, une solution est proposée selon la cause ; les formats ignorés comme le HEIC de l'iPhone sont expliqués.",
+  "这次不训练的类别": "Classes à ne pas entraîner cette fois",
+  "一时凑不够的，可以这次先不训练这些类别：标注都留着，标够了再一起训": "Si vous ne pouvez pas encore en annoter assez, ne les entraînez pas cette fois : les annotations restent, et vous pourrez les entraîner plus tard quand il y en aura assez",
+  "已把这些类别放进「这次不训练的类别」，确认后再点开始训练": "Ces classes ont été ajoutées à « Classes à ne pas entraîner cette fois ». Vérifiez, puis cliquez à nouveau sur Lancer l'entraînement",
+  "这次先不训练这些类别": "Ne pas entraîner ces classes cette fois",
+  "标得太少、暂时不想要的类别先跳过：标注都留着，只是这次不参与训练，训出的模型也不认这些类别。检测类项目里这些目标会当成背景": "Ignorez les classes trop peu annotées ou dont vous n'avez pas encore besoin : les annotations restent, elles ne servent simplement pas à cet entraînement et le modèle ne reconnaîtra pas ces classes. Dans les projets de type détection, ces objets sont traités comme du fond",
+  "全部类别都训练": "Entraîner toutes les classes",
+  "{name}（{n} 个框）": "{name} ({n} cadres)",
+  "没训练的类别：{list}": "Classes non entraînées : {list}",
+  "跳过 {n} 类": "{n} ignorées"
 }

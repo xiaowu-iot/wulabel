@@ -232,6 +232,19 @@ export default function Train({ project }: { project: ProjectInfo }) {
   const [onnxMsg, setOnnxMsg] = useState("");
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [labels, setLabels] = useState<Label[]>([]);
+  /** 这次不训练的类别（类别名），每个项目单独记 */
+  const skipKey = `trainSkip.${project.path}`;
+  const [skipRaw, setSkipRaw] = useState<string[]>(() => {
+    try {
+      return JSON.parse(prefs.get(skipKey, "[]"));
+    } catch {
+      return [];
+    }
+  });
+  const setSkip = (v: string[]) => {
+    setSkipRaw(v);
+    prefs.set(skipKey, JSON.stringify(v));
+  };
   /** 标注全是预标注、人没改过的图 */
   const [rawIds, setRawIds] = useState<number[]>([]);
   const [compareIds, setCompareIds] = useState<number[]>([]);
@@ -408,7 +421,13 @@ export default function Train({ project }: { project: ProjectInfo }) {
     const un = await listen<ImportProgress>("train-prepare", (e) => setPrep(e.payload));
     try {
       // 记住的版本可能已经被删掉了，那就用当前数据
-      const id = await api.startTraining({ ...cfg, onlyReviewed: review && cfg.onlyReviewed, version: useVersion ? cfg.version : null, baseRun: baseRun ? baseRun.id : null });
+      const id = await api.startTraining({
+        ...cfg,
+        onlyReviewed: review && cfg.onlyReviewed,
+        version: useVersion ? cfg.version : null,
+        baseRun: baseRun ? baseRun.id : null,
+        skipClasses: skip,
+      });
       await loadRuns();
       setSel(id);
       setSplit(await api.splitSummary());
@@ -433,6 +452,8 @@ export default function Train({ project }: { project: ProjectInfo }) {
   const epochs = run?.config?.epochs ?? cfg.epochs;
   const gpuMem = env?.gpu?.vramMb ?? 0;
   const useVersion = cfg.version != null && versions.some((v) => v.id === cfg.version);
+  // 类别改名、删掉后，记住的名字对不上就不算
+  const skip = skipRaw.filter((n) => labels.some((l) => l.name === n));
   // 可以接着训的：自己训练出来、有模型文件、模型属于这个任务的（内置模型和 Ultralytics 的都行，外部导入的不行）
   const baseRuns = runs.filter(
     (r) =>
@@ -522,7 +543,7 @@ export default function Train({ project }: { project: ProjectInfo }) {
   const clsTask = isClsTask(task);
   const ready = readyOf(task);
   // 选了数据集版本时，类别数、预标注都是按当前数据算的，对不上版本，不提醒
-  const fewCls = trainN > 0 && !useVersion ? labels.filter((l) => l.trainCount < ready.min) : [];
+  const fewCls = trainN > 0 && !useVersion ? labels.filter((l) => !skip.includes(l.name) && l.trainCount < ready.min) : [];
   const fewClsText = fewCls
     .slice(0, 6)
     .map((l) =>
@@ -553,7 +574,9 @@ export default function Train({ project }: { project: ProjectInfo }) {
     }
     // 凑够约 300 步要的轮数
     const needEpochs = Math.min(500, Math.ceil(300 / stepsPerEpoch));
-    modal.confirm({
+    // 有类别太少时给个按钮：这次先跳过它们（剩下的类别要够一个）
+    const canSkip = fewCls.length > 0 && fewCls.length + skip.length < labels.length;
+    const dlg = modal.confirm({
       title: fewData ? t("数据太少，这样训多半学不到东西") : fewCls.length ? t("有的类别标得太少") : rawMany ? t("预标注大多没人改过") : valN === 0 ? t("没有验证集") : t("验证集太少"),
       width: 520,
       content: (
@@ -575,8 +598,21 @@ export default function Train({ project }: { project: ProjectInfo }) {
               <p style={{ marginTop: 0 }}>{t("这些类别标得太少，模型很难学会，识别时容易认不出：{list}", { list: fewClsText })}</p>
               <ul style={{ paddingLeft: 18, margin: "0 0 8px" }}>
                 <li>{clsTask ? t("每个类别最好 {good} 张以上，至少 {min} 张", ready) : t("每个类别最好 {good} 个框以上，至少 {min} 个", ready)}</li>
-                <li>{t("实在凑不够的，可以在「标注」页删掉这个类别，删的时候把标注合并到相近的类别")}</li>
+                <li>{t("一时凑不够的，可以这次先不训练这些类别：标注都留着，标够了再一起训")}</li>
               </ul>
+              {canSkip && (
+                <Button
+                  size="small"
+                  style={{ marginBottom: 8 }}
+                  onClick={() => {
+                    setSkip([...new Set([...skip, ...fewCls.map((l) => l.name)])]);
+                    dlg.destroy();
+                    message.info(t("已把这些类别放进「这次不训练的类别」，确认后再点开始训练"));
+                  }}
+                >
+                  {t("这次先不训练这些类别")}
+                </Button>
+              )}
             </>
           )}
           {rawMany && (
@@ -811,6 +847,26 @@ export default function Train({ project }: { project: ProjectInfo }) {
                     { value: 0, label: t("当前数据（{n} 张）", { n: trainable }) },
                     ...versions.map((v) => ({ value: v.id, label: t("版本「{name}」（{n} 张，{date}）", { name: v.name, n: v.images, date: new Date(v.createdAt * 1000).toLocaleDateString() }) })),
                   ]}
+                />
+              </Form.Item>
+              <Form.Item
+                label={t("这次不训练的类别")}
+                tooltip={t("标得太少、暂时不想要的类别先跳过：标注都留着，只是这次不参与训练，训出的模型也不认这些类别。检测类项目里这些目标会当成背景")}
+              >
+                <Select
+                  mode="multiple"
+                  allowClear
+                  style={{ width: "100%" }}
+                  placeholder={t("全部类别都训练")}
+                  value={skip}
+                  onChange={(v: string[]) => setSkip(v)}
+                  optionFilterProp="search"
+                  options={labels.map((l) => ({
+                    value: l.name,
+                    search: l.name,
+                    disabled: !skip.includes(l.name) && skip.length >= labels.length - 1,
+                    label: clsTask ? t("{name}（{n} 张）", { name: l.name, n: l.trainCount }) : t("{name}（{n} 个框）", { name: l.name, n: l.trainCount }),
+                  }))}
                 />
               </Form.Item>
               <Button type="link" size="small" style={{ padding: 0, marginBottom: 10 }} onClick={() => toggleAdv(!advOpen)}>
@@ -1179,7 +1235,19 @@ export default function Train({ project }: { project: ProjectInfo }) {
               columns={[
                 { title: t("时间"), dataIndex: "createdAt", render: fmtTime },
                 { title: t("模型"), render: (_, r) => modelName(r) },
-                { title: t("数据"), render: (_, r) => r.config?.versionName ?? <span className="dim">{t("当前数据")}</span> },
+                {
+                  title: t("数据"),
+                  render: (_, r) => (
+                    <>
+                      {r.config?.versionName ?? <span className="dim">{t("当前数据")}</span>}
+                      {!!r.config?.skipClasses?.length && (
+                        <Tooltip title={t("没训练的类别：{list}", { list: r.config.skipClasses.join("、") })}>
+                          <Tag style={{ marginLeft: 6 }}>{t("跳过 {n} 类", { n: r.config.skipClasses.length })}</Tag>
+                        </Tooltip>
+                      )}
+                    </>
+                  ),
+                },
                 { title: t("轮数"), render: (_, r) => r.config?.epochs },
                 { title: mn.m50, dataIndex: "bestMap50", render: (v: number | null) => (v == null ? "—" : v.toFixed(3)) },
                 { title: t("状态"), dataIndex: "status", render: (s: RunStatus) => <Tag color={RUN_STATUS[s].color}>{RUN_STATUS[s].text}</Tag> },

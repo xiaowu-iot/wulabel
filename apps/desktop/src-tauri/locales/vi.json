@@ -497,5 +497,6 @@
   "打不开这个文件：{path}": "Không mở được tệp này: {path}",
   "没有能导入的图片。{hint}": "Không có ảnh nào nhập được. {hint}",
   "跳过 {n} 张 HEIC 等格式（苹果手机格式），暂不支持。可以在手机「设置 → 相机 → 格式」里选「兼容性最佳」，或者先转成 JPG": "Bỏ qua {n} ảnh định dạng HEIC và tương tự (định dạng của iPhone), hiện chưa hỗ trợ. Có thể vào “Cài đặt → Camera → Định dạng” trên điện thoại và chọn “Tương thích nhất”, hoặc chuyển sang JPG trước",
-  "跳过 {n} 张 {exts} 格式的图，暂不支持，先转成 JPG 再导入": "Bỏ qua {n} ảnh định dạng {exts}, hiện chưa hỗ trợ, hãy chuyển sang JPG rồi nhập lại"
+  "跳过 {n} 张 {exts} 格式的图，暂不支持，先转成 JPG 再导入": "Bỏ qua {n} ảnh định dạng {exts}, hiện chưa hỗ trợ, hãy chuyển sang JPG rồi nhập lại",
+  "至少要留一个类别训练": "Phải giữ lại ít nhất một lớp để huấn luyện"
 }

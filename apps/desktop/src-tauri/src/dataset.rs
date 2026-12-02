@@ -149,6 +149,9 @@ pub struct ExportOptions {
     /// 图片一律复制（默认能硬链接就硬链接）。导出后还要改图（比如打码）时必须复制，不然会改到原图
     #[serde(default)]
     pub copy_files: bool,
+    /// 这次不要的类别（按类别名）：这些类别的标注不导出，其余类别序号重新从 0 排。训练时「这次不训练的类别」用
+    #[serde(default)]
+    pub skip_classes: Vec<String>,
 }
 
 fn default_ratios() -> [f64; 3] {
@@ -401,6 +404,32 @@ pub fn export_version(p: &Project, version_id: i64, opts: &ExportOptions, progre
     write(p, opts, classes, images, progress)
 }
 
+/// 去掉不要的类别的标注，剩下的类别序号重新从 0 排。分类项目里只有这些类别的图之后会被丢掉（没有类别标签）；
+/// 检测等任务里这些图照样留着，图上那些目标当背景
+fn drop_classes(classes: Vec<String>, images: &mut [ExportImage], skip: &[String]) -> AppResult<Vec<String>> {
+    if skip.is_empty() {
+        return Ok(classes);
+    }
+    let mut remap = vec![None; classes.len()];
+    let mut kept = Vec::new();
+    for (i, c) in classes.iter().enumerate() {
+        if !skip.contains(c) {
+            remap[i] = Some(kept.len());
+            kept.push(c.clone());
+        }
+    }
+    if kept.is_empty() {
+        return Err(msg(t!("至少要留一个类别训练")));
+    }
+    for im in images.iter_mut() {
+        im.boxes = std::mem::take(&mut im.boxes).into_iter().filter_map(|(c, x, y, w, h)| remap[c].map(|n| (n, x, y, w, h))).collect();
+        im.polys = std::mem::take(&mut im.polys).into_iter().filter_map(|(c, v)| remap[c].map(|n| (n, v))).collect();
+        im.tags = std::mem::take(&mut im.tags).into_iter().filter_map(|c| remap[c]).collect();
+        im.kpts = std::mem::take(&mut im.kpts).into_iter().filter_map(|(c, b, k)| remap[c].map(|n| (n, b, k))).collect();
+    }
+    Ok(kept)
+}
+
 fn write(
     p: &Project,
     opts: &ExportOptions,
@@ -408,6 +437,7 @@ fn write(
     mut images: Vec<ExportImage>,
     progress: &dyn Fn(usize, usize),
 ) -> AppResult<ExportResult> {
+    let classes = drop_classes(classes, &mut images, &opts.skip_classes)?;
     let classify = crate::project::is_classify(&p.meta.task);
     let multi = p.meta.task == "multilabel";
     if classify {
@@ -774,7 +804,7 @@ pub mod tests {
         let p = sample(&base);
         for fmt in [Format::Yolo, Format::Coco, Format::Voc] {
             let out = base.join(format!("{fmt:?}"));
-            let r = export(&p, &ExportOptions { format: fmt, out_dir: out.clone(), only_reviewed: false, ratios: [0.75, 0.25, 0.0], copy_files: false }, &|_, _| {}).unwrap();
+            let r = export(&p, &ExportOptions { format: fmt, out_dir: out.clone(), only_reviewed: false, ratios: [0.75, 0.25, 0.0], copy_files: false, skip_classes: vec![] }, &|_, _| {}).unwrap();
             assert_eq!((r.images, r.boxes, r.train, r.val), (8, 16, 6, 2));
             match fmt {
                 Format::Yolo => {
@@ -803,7 +833,7 @@ pub mod tests {
                 Format::Cls => unreachable!(),
             }
             // 目录不为空时拒绝导出
-            assert!(export(&p, &ExportOptions { format: fmt, out_dir: out, only_reviewed: false, ratios: [1.0, 0.0, 0.0], copy_files: false }, &|_, _| {}).is_err());
+            assert!(export(&p, &ExportOptions { format: fmt, out_dir: out, only_reviewed: false, ratios: [1.0, 0.0, 0.0], copy_files: false, skip_classes: vec![] }, &|_, _| {}).is_err());
         }
         assert!(collect(&p, true).is_err(), "没有已审核的图");
         drop(p);
@@ -826,7 +856,7 @@ pub mod tests {
         annotations::save(&p, 2, &[tag(b.id)]).unwrap();
         annotations::save(&p, 3, &[tag(a.id)]).unwrap();
         let out = base.join("out");
-        let r = export(&p, &ExportOptions { format: Format::Cls, out_dir: out.clone(), only_reviewed: false, ratios: [1.0, 0.0, 0.0], copy_files: false }, &|_, _| {}).unwrap();
+        let r = export(&p, &ExportOptions { format: Format::Cls, out_dir: out.clone(), only_reviewed: false, ratios: [1.0, 0.0, 0.0], copy_files: false, skip_classes: vec![] }, &|_, _| {}).unwrap();
         // 没打标签的第 4 张不导出
         assert_eq!((r.images, r.tags), (3, 3));
         let doc: serde_json::Value = serde_json::from_str(&fs::read_to_string(out.join("annotations/train.json")).unwrap()).unwrap();
@@ -835,7 +865,35 @@ pub mod tests {
         assert_eq!(im1["labels"], serde_json::json!([0, 1]));
         assert!(out.join(im1["file"].as_str().unwrap()).exists());
         assert!(im1["file"].as_str().unwrap().starts_with("train/images/"));
-        assert!(export(&p, &ExportOptions { format: Format::Coco, out_dir: base.join("o2"), only_reviewed: false, ratios: [1.0, 0.0, 0.0], copy_files: false }, &|_, _| {}).is_err());
+        assert!(export(&p, &ExportOptions { format: Format::Coco, out_dir: base.join("o2"), only_reviewed: false, ratios: [1.0, 0.0, 0.0], copy_files: false, skip_classes: vec![] }, &|_, _| {}).is_err());
+        // 跳过 dust：第 3 张只有 dust，没有类别标签了不导出；第 1 张只剩 scratch，序号变成 0
+        let out = base.join("o3");
+        let r = export(&p, &ExportOptions { format: Format::Cls, out_dir: out.clone(), only_reviewed: false, ratios: [1.0, 0.0, 0.0], copy_files: false, skip_classes: vec!["dust".into()] }, &|_, _| {}).unwrap();
+        assert_eq!(r.classes, vec!["scratch".to_string()]);
+        assert_eq!(r.images, 2);
+        let doc: serde_json::Value = serde_json::from_str(&fs::read_to_string(out.join("annotations/train.json")).unwrap()).unwrap();
+        let im1 = doc["images"].as_array().unwrap().iter().find(|i| i["id"] == 1).unwrap();
+        assert_eq!(im1["labels"], serde_json::json!([0]));
+        drop(p);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn skip_classes_export() {
+        let base = temp("skip");
+        let p = sample(&base);
+        let opts = |out: PathBuf, skip: Vec<String>| ExportOptions { format: Format::Yolo, out_dir: out, only_reviewed: false, ratios: [1.0, 0.0, 0.0], copy_files: false, skip_classes: skip };
+        // 跳过 car：图照样导出（car 当背景），只剩 person 一个类别，序号是 0
+        let out = base.join("o1");
+        let r = export(&p, &opts(out.clone(), vec!["car".into()]), &|_, _| {}).unwrap();
+        assert_eq!(r.classes, vec!["person & <kid>".to_string()]);
+        assert_eq!((r.images, r.boxes), (8, 8));
+        for f in fs::read_dir(out.join("labels/train")).unwrap() {
+            let txt = fs::read_to_string(f.unwrap().path()).unwrap();
+            assert!(txt.lines().all(|l| l.starts_with("0 ")), "{txt}");
+        }
+        // 全跳过不行
+        assert!(export(&p, &opts(base.join("o2"), vec!["car".into(), "person & <kid>".into()]), &|_, _| {}).is_err());
         drop(p);
         let _ = fs::remove_dir_all(base);
     }

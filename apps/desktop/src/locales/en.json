@@ -1999,5 +1999,14 @@
   "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "Pre-labels only count as labeled after you press Enter to confirm; after batch pre-labeling you can check images one by one, thumbnails get a yellow dot, and you can filter by \"Pre-labels to confirm\".",
   "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "Training, evaluation and deployment default to the recommended model and the best training run; without a validation set the app says so and offers \"Split off a val set\"; evaluation results come with concrete suggestions; train/val/test ratios always add up to 100%.",
   "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "The inference service package accepts form uploads, so web pages, mini programs and apps can call the recognition API directly; the Deploy page shows the developer API address with a copy button.",
-  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "Auto-update now downloads from GitHub; when installing the training environment fails, the app suggests a fix based on the cause; skipped formats such as iPhone HEIC are explained."
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "Auto-update now downloads from GitHub; when installing the training environment fails, the app suggests a fix based on the cause; skipped formats such as iPhone HEIC are explained.",
+  "这次不训练的类别": "Classes to skip this time",
+  "一时凑不够的，可以这次先不训练这些类别：标注都留着，标够了再一起训": "If you can't label enough yet, skip these classes this time: the annotations stay, and you can train them later once there are enough",
+  "已把这些类别放进「这次不训练的类别」，确认后再点开始训练": "These classes were added to \"Classes to skip this time\". Check, then click Start training again",
+  "这次先不训练这些类别": "Skip these classes this time",
+  "标得太少、暂时不想要的类别先跳过：标注都留着，只是这次不参与训练，训出的模型也不认这些类别。检测类项目里这些目标会当成背景": "Skip classes that have too few labels or that you don't need yet: the annotations stay, they just aren't used in this training, and the model won't recognize them. In detection-type projects these objects are treated as background",
+  "全部类别都训练": "Train all classes",
+  "{name}（{n} 个框）": "{name} ({n} boxes)",
+  "没训练的类别：{list}": "Classes not trained: {list}",
+  "跳过 {n} 类": "Skipped {n}"
 }

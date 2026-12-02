@@ -1999,5 +1999,14 @@
   "预标注的结果要按 Enter 确认才算标好；批量预标注后可以逐张检查，缩略图上有黄点，能按「预标注待确认」筛选。": "As pré-anotações só contam como anotadas depois de confirmar com Enter; após pré-anotar em lote, é possível revisar as imagens uma a uma, as miniaturas ganham um ponto amarelo e há o filtro \"Pré-anotações a confirmar\".",
   "训练、评估、部署默认用推荐的模型和效果最好的那次训练；没有验证集时直接说明并给「去分验证集」；评估结论下面给具体建议；训练、验证、测试比例自动凑满 100%。": "Treino, avaliação e implantação usam por padrão o modelo recomendado e o melhor treino; sem conjunto de validação o app avisa e oferece \"Separar validação\"; a avaliação traz sugestões concretas; as proporções de treino, validação e teste sempre somam 100%.",
   "推理服务包支持表单上传图片，网页、小程序、App 可以直接调用识别接口；部署页显示开发者接口地址，一键复制。": "O pacote de serviço de inferência aceita envio de imagens por formulário, então páginas web, miniprogramas e apps podem chamar a API de reconhecimento diretamente; a página Implantar mostra o endereço da API para desenvolvedores com botão de copiar.",
-  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "A atualização automática agora é baixada do GitHub; quando a instalação do ambiente de treino falha, o app sugere uma solução conforme a causa; formatos ignorados como HEIC do iPhone são explicados."
+  "自动更新改从 GitHub 下载；安装训练环境失败时按原因给出办法；苹果手机 HEIC 等格式被跳过时说明原因。": "A atualização automática agora é baixada do GitHub; quando a instalação do ambiente de treino falha, o app sugere uma solução conforme a causa; formatos ignorados como HEIC do iPhone são explicados.",
+  "这次不训练的类别": "Classes que não serão treinadas desta vez",
+  "一时凑不够的，可以这次先不训练这些类别：标注都留着，标够了再一起训": "Se ainda não dá para anotar o suficiente, não treine essas classes desta vez: as anotações continuam lá e você pode treiná-las depois, quando houver o bastante",
+  "已把这些类别放进「这次不训练的类别」，确认后再点开始训练": "Essas classes foram adicionadas a \"Classes que não serão treinadas desta vez\". Confira e clique em Iniciar treino de novo",
+  "这次先不训练这些类别": "Não treinar essas classes desta vez",
+  "标得太少、暂时不想要的类别先跳过：标注都留着，只是这次不参与训练，训出的模型也不认这些类别。检测类项目里这些目标会当成背景": "Pule classes com poucas anotações ou que você ainda não precisa: as anotações continuam, só não entram neste treino, e o modelo não reconhecerá essas classes. Em projetos do tipo detecção esses objetos são tratados como fundo",
+  "全部类别都训练": "Treinar todas as classes",
+  "{name}（{n} 个框）": "{name} ({n} caixas)",
+  "没训练的类别：{list}": "Classes não treinadas: {list}",
+  "跳过 {n} 类": "{n} puladas"
 }
