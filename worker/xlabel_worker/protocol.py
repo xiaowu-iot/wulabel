@@ -5,8 +5,8 @@ import threading
 _lock = threading.Lock()
 
 
-def emit(kind: str, **fields) -> None:
-    """输出一行 JSON 事件给桌面端"""
+def emit(kind: str, /, **fields) -> None:
+    """输出一行 JSON 事件给桌面端。kind 只能按位置传：fields 里也可以有叫 kind 的字段（比如 onnx-info 的模型格式）"""
     line = json.dumps({"type": kind, **fields}, ensure_ascii=False)
     with _lock:
         sys.stdout.write(line + "\n")
