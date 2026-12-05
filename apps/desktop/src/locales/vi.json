@@ -2010,5 +2010,12 @@
   "没训练的类别：{list}": "Lớp không huấn luyện: {list}",
   "跳过 {n} 类": "Bỏ qua {n} lớp",
   "训练页新增「这次不训练的类别」：标得太少、暂时不想要的类别先跳过，标注都留着，标够了再一起训；类别太少的提醒里也能一键跳过。": "Trang huấn luyện có thêm \"Lớp không huấn luyện lần này\": bỏ qua các lớp có quá ít nhãn hoặc tạm thời chưa cần, nhãn vẫn giữ nguyên, đủ rồi thì huấn luyện cùng; lời nhắc lớp quá ít nhãn cũng có nút bỏ qua nhanh.",
-  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Sửa lỗi: nhập mô hình ngoài (ONNX) bị báo lỗi \"emit() got multiple values for argument 'kind'\"."
+  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Sửa lỗi: nhập mô hình ngoài (ONNX) bị báo lỗi \"emit() got multiple values for argument 'kind'\".",
+  "这个页面出错了": "Trang này gặp lỗi",
+  "界面出错了": "Giao diện gặp lỗi",
+  "左边的菜单还能用。可以先重试或回到首页；点「反馈」会把错误信息一起发给作者，方便修复。": "Menu bên trái vẫn dùng được. Có thể thử lại hoặc về trang chủ; bấm \"Phản hồi\" sẽ gửi kèm thông tin lỗi cho tác giả để sửa.",
+  "点「重新加载」恢复；之后点右上角「反馈」，错误信息会一起发给作者。": "Bấm \"Tải lại\" để khôi phục, sau đó bấm \"Phản hồi\" ở góc trên bên phải, thông tin lỗi sẽ được gửi kèm cho tác giả.",
+  "回到首页": "Về trang chủ",
+  "重新加载": "Tải lại",
+  "界面报错（最近 {n} 条）": "Lỗi giao diện ({n} lỗi gần nhất)"
 }

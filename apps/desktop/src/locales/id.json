@@ -2010,5 +2010,12 @@
   "没训练的类别：{list}": "Kelas yang tidak dilatih: {list}",
   "跳过 {n} 类": "{n} dilewati",
   "训练页新增「这次不训练的类别」：标得太少、暂时不想要的类别先跳过，标注都留着，标够了再一起训；类别太少的提醒里也能一键跳过。": "Halaman pelatihan punya opsi baru \"Kelas yang tidak dilatih kali ini\": lewati kelas yang anotasinya terlalu sedikit atau belum diperlukan; anotasi tetap ada dan bisa dilatih bersama nanti. Peringatan kelas yang terlalu sedikit juga bisa langsung melewatinya dengan satu klik.",
-  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Diperbaiki: mengimpor model eksternal (ONNX) gagal dengan galat \"emit() got multiple values for argument 'kind'\"."
+  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Diperbaiki: mengimpor model eksternal (ONNX) gagal dengan galat \"emit() got multiple values for argument 'kind'\".",
+  "这个页面出错了": "Halaman ini mengalami galat",
+  "界面出错了": "Antarmuka mengalami galat",
+  "左边的菜单还能用。可以先重试或回到首页；点「反馈」会把错误信息一起发给作者，方便修复。": "Menu di kiri masih bisa dipakai. Coba lagi atau kembali ke beranda; klik \"Masukan\" untuk mengirim detail galat ke pembuat agar bisa diperbaiki.",
+  "点「重新加载」恢复；之后点右上角「反馈」，错误信息会一起发给作者。": "Klik \"Muat ulang\" untuk memulihkan, lalu klik \"Masukan\" di kanan atas; detail galat ikut terkirim ke pembuat.",
+  "回到首页": "Kembali ke beranda",
+  "重新加载": "Muat ulang",
+  "界面报错（最近 {n} 条）": "Galat antarmuka ({n} terakhir)"
 }

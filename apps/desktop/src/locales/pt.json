@@ -2010,5 +2010,12 @@
   "没训练的类别：{list}": "Classes não treinadas: {list}",
   "跳过 {n} 类": "{n} puladas",
   "训练页新增「这次不训练的类别」：标得太少、暂时不想要的类别先跳过，标注都留着，标够了再一起训；类别太少的提醒里也能一键跳过。": "A página de treino tem a nova opção \"Classes que não serão treinadas desta vez\": pule classes com poucas anotações ou que você ainda não precisa; as anotações continuam e você as treina depois. O aviso de \"poucas anotações\" também permite pulá-las com um clique.",
-  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Corrigido: importar um modelo externo (ONNX) falhava com \"emit() got multiple values for argument 'kind'\"."
+  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Corrigido: importar um modelo externo (ONNX) falhava com \"emit() got multiple values for argument 'kind'\".",
+  "这个页面出错了": "Esta página teve um erro",
+  "界面出错了": "A interface teve um erro",
+  "左边的菜单还能用。可以先重试或回到首页；点「反馈」会把错误信息一起发给作者，方便修复。": "O menu à esquerda continua funcionando. Tente de novo ou volte ao início; clicar em \"Feedback\" envia também os detalhes do erro ao autor para correção.",
+  "点「重新加载」恢复；之后点右上角「反馈」，错误信息会一起发给作者。": "Clique em \"Recarregar\" para voltar e depois em \"Feedback\" no canto superior direito: os detalhes do erro vão junto para o autor.",
+  "回到首页": "Voltar ao início",
+  "重新加载": "Recarregar",
+  "界面报错（最近 {n} 条）": "Erros da interface (últimos {n})"
 }

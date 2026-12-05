@@ -2010,5 +2010,12 @@
   "没训练的类别：{list}": "Nicht trainierte Klassen: {list}",
   "跳过 {n} 类": "{n} übersprungen",
   "训练页新增「这次不训练的类别」：标得太少、暂时不想要的类别先跳过，标注都留着，标够了再一起训；类别太少的提醒里也能一键跳过。": "Die Trainingsseite hat die neue Option „Klassen, die diesmal nicht trainiert werden“: Klassen mit zu wenigen Annotationen oder die Sie noch nicht brauchen, überspringen; die Annotationen bleiben, sodass Sie sie später mittrainieren können. Auch im Hinweis „zu wenige Annotationen“ lassen sie sich mit einem Klick überspringen.",
-  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Behoben: Beim Import eines externen Modells (ONNX) erschien der Fehler „emit() got multiple values for argument 'kind'“."
+  "修复：导入外部模型（ONNX）时报错「emit() got multiple values for argument 'kind'」。": "Behoben: Beim Import eines externen Modells (ONNX) erschien der Fehler „emit() got multiple values for argument 'kind'“.",
+  "这个页面出错了": "Auf dieser Seite ist ein Fehler aufgetreten",
+  "界面出错了": "In der Oberfläche ist ein Fehler aufgetreten",
+  "左边的菜单还能用。可以先重试或回到首页；点「反馈」会把错误信息一起发给作者，方便修复。": "Das Menü links funktioniert weiterhin. Versuchen Sie es erneut oder gehen Sie zur Startseite; mit „Feedback“ werden die Fehlerdetails an den Autor geschickt, damit er es beheben kann.",
+  "点「重新加载」恢复；之后点右上角「反馈」，错误信息会一起发给作者。": "Klicken Sie auf „Neu laden“; danach oben rechts auf „Feedback“ – die Fehlerdetails werden mitgeschickt.",
+  "回到首页": "Zur Startseite",
+  "重新加载": "Neu laden",
+  "界面报错（最近 {n} 条）": "Oberflächenfehler (letzte {n})"
 }

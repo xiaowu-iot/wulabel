@@ -6,6 +6,8 @@ import { initI18n, type Lang } from "./i18n";
 import { initTheme } from "./theme";
 import { isRemote } from "./transport";
 import "./styles.css";
+import ErrorBoundary from "./components/ErrorBoundary";
+import { watchUiErrors } from "./uiErrors";
 
 /** 界面组件库（按钮、分页、日期等）自带文字的语言 */
 const ANTD_LOCALES: Record<Lang, () => Promise<{ default: Locale }>> = {
@@ -32,6 +34,7 @@ const FONTS: Partial<Record<Lang, string>> = {
 
 // 先加载语言包，再加载界面（界面模块顶层的常量里也用了 t()）
 async function start() {
+  watchUiErrors();
   const dark = initTheme() === "dark";
   const lang = await initI18n();
   if (!isRemote) {
@@ -72,7 +75,10 @@ async function start() {
           },
         }}
       >
-        <AntApp>{isRemote ? <RemoteApp /> : <App />}</AntApp>
+        <AntApp>
+          {/* 整个界面的兜底：页面以外（顶栏、菜单）出错时显示「重新加载」，不会一片空白 */}
+          <ErrorBoundary where="App">{isRemote ? <RemoteApp /> : <App />}</ErrorBoundary>
+        </AntApp>
       </ConfigProvider>
     </React.StrictMode>,
   );

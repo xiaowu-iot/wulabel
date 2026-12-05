@@ -4,6 +4,7 @@ import { api, errText } from "../api";
 import { prefs } from "../store";
 import { isRemote } from "../transport";
 import { t } from "../i18n";
+import { uiErrorsText } from "../uiErrors";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -31,7 +32,11 @@ export default function FeedbackModal({
     if (!open || isRemote) return;
     setLogs(null);
     setShowLogs(false);
-    api.feedbackLogs().then(setLogs).catch(() => setLogs(null));
+    // 界面报错（页面出错、没接住的异常）附在运行日志后面
+    api
+      .feedbackLogs()
+      .then((l) => setLogs(l + uiErrorsText()))
+      .catch(() => setLogs(uiErrorsText().trim() || null));
   }, [open]);
 
   const close = () => {

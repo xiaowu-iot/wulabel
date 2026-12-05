@@ -32,6 +32,7 @@ import UpdateModal from "./components/UpdateModal";
 import WhatsNew from "./components/WhatsNew";
 import DownloadProgress from "./components/DownloadProgress";
 import html2canvas from "html2canvas";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { t } from "./i18n";
 
 const NAV: { key: PageKey; label: string; icon: ReactNode; needProject: boolean }[] = [
@@ -359,6 +360,8 @@ export default function App() {
       </nav>
 
       <main>
+        {/* 页面出错只影响这一块；换页面时重新来（key 跟着页面变） */}
+        <ErrorBoundary key={page} where={`page:${page}`} onHome={() => setPage("home")} onFeedback={() => feedbackRef.current()}>
         {page === "home" && <Home />}
         {page === "data" && project && <Data project={project} />}
         {page === "annotate" && project && <Annotate project={project} />}
@@ -369,6 +372,7 @@ export default function App() {
         {page === "deploy" && project && <Deploy project={project} />}
         {page === "team" && project && <Team project={project} />}
         {page === "settings" && <Settings />}
+        </ErrorBoundary>
       </main>
 
       <FeedbackModal open={fbOpen} shot={fbShot} onClose={() => setFbOpen(false)} />
