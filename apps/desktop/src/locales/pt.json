@@ -2017,5 +2017,7 @@
   "点「重新加载」恢复；之后点右上角「反馈」，错误信息会一起发给作者。": "Clique em \"Recarregar\" para voltar e depois em \"Feedback\" no canto superior direito: os detalhes do erro vão junto para o autor.",
   "回到首页": "Voltar ao início",
   "重新加载": "Recarregar",
-  "界面报错（最近 {n} 条）": "Erros da interface (últimos {n})"
+  "界面报错（最近 {n} 条）": "Erros da interface (últimos {n})",
+  "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "Quando uma página dá erro, só essa área mostra o aviso com os botões \"Tentar novamente\", \"Voltar ao início\" e \"Feedback\"; o menu à esquerda continua funcionando e a janela inteira não fica mais em branco.",
+  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Os erros da interface ficam registrados neste computador e vão anexados aos logs automaticamente ao clicar em \"Feedback\", para o autor encontrar o problema."
 }

@@ -2017,5 +2017,7 @@
   "点「重新加载」恢复；之后点右上角「反馈」，错误信息会一起发给作者。": "Cliquez sur « Recharger » pour revenir, puis sur « Commentaires » en haut à droite : les détails de l'erreur seront envoyés à l'auteur.",
   "回到首页": "Retour à l'accueil",
   "重新加载": "Recharger",
-  "界面报错（最近 {n} 条）": "Erreurs de l'interface ({n} dernières)"
+  "界面报错（最近 {n} 条）": "Erreurs de l'interface ({n} dernières)",
+  "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "Quand une page rencontre une erreur, seule cette zone affiche un message avec les boutons « Réessayer », « Retour à l'accueil » et « Commentaires » ; le menu de gauche reste utilisable et la fenêtre entière ne devient plus blanche.",
+  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Les erreurs de l'interface sont conservées sur cet ordinateur et jointes automatiquement aux journaux quand vous cliquez sur « Commentaires », pour aider l'auteur à trouver le problème."
 }

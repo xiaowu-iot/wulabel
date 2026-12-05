@@ -2017,5 +2017,7 @@
   "点「重新加载」恢复；之后点右上角「反馈」，错误信息会一起发给作者。": "Click \"Reload\" to recover, then click \"Feedback\" at the top right — the error details are sent along to the author.",
   "回到首页": "Back to home",
   "重新加载": "Reload",
-  "界面报错（最近 {n} 条）": "Interface errors (last {n})"
+  "界面报错（最近 {n} 条）": "Interface errors (last {n})",
+  "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "When a page runs into an error, only that area shows an error message with \"Retry\", \"Back to home\" and \"Feedback\" buttons; the menu on the left keeps working and the whole window no longer goes blank.",
+  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Interface errors are kept on this computer and attached to the logs when you click \"Feedback\", so the author can find the problem."
 }

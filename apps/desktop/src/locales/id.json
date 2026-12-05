@@ -2017,5 +2017,7 @@
   "点「重新加载」恢复；之后点右上角「反馈」，错误信息会一起发给作者。": "Klik \"Muat ulang\" untuk memulihkan, lalu klik \"Masukan\" di kanan atas; detail galat ikut terkirim ke pembuat.",
   "回到首页": "Kembali ke beranda",
   "重新加载": "Muat ulang",
-  "界面报错（最近 {n} 条）": "Galat antarmuka ({n} terakhir)"
+  "界面报错（最近 {n} 条）": "Galat antarmuka ({n} terakhir)",
+  "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "Saat halaman mengalami galat, hanya area itu yang menampilkan pesan galat dengan tombol \"Coba lagi\", \"Kembali ke beranda\", dan \"Masukan\"; menu di kiri tetap bisa dipakai dan seluruh jendela tidak lagi menjadi putih.",
+  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Galat antarmuka disimpan di komputer ini dan otomatis dilampirkan ke log saat mengklik \"Masukan\", sehingga pembuat lebih mudah menemukan masalahnya."
 }
