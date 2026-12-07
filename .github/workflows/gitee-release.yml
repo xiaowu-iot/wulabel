@@ -19,6 +19,7 @@ permissions:
 jobs:
   gitee:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
@@ -82,9 +83,18 @@ jobs:
               echo "已有 $n"
               continue
             fi
-            r=$(curl -s -X POST "$API/releases/$id/attach_files" --form-string "access_token=$GITEE_TOKEN" -F "file=@$f")
-            if ! echo "$r" | jq -e '.id' > /dev/null 2>&1; then
-              echo "::error::上传 $n 失败：$r"
+            # Gitee 上传偶尔卡住不动：每次最多 10 分钟，失败了重试，共 3 次
+            ok=""
+            for try in 1 2 3; do
+              r=$(curl -s --max-time 600 -X POST "$API/releases/$id/attach_files" --form-string "access_token=$GITEE_TOKEN" -F "file=@$f" || true)
+              if echo "$r" | jq -e '.id' > /dev/null 2>&1; then ok=1; break; fi
+              echo "第 $try 次上传 $n 没成功：$r"
+              # 可能其实传上去了，只是没等到回应
+              if curl -s "$API/releases/$id/attach_files?access_token=$GITEE_TOKEN&per_page=100" | jq -r '.[].name' | grep -qxF "$n"; then ok=1; break; fi
+              sleep 10
+            done
+            if [ -z "$ok" ]; then
+              echo "::error::上传 $n 失败"
               exit 1
             fi
             echo "上传了 $n"
