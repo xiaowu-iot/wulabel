@@ -199,9 +199,21 @@ def _metrics(trainer, task: str) -> dict:
 
 
 def _loss(trainer) -> float:
+    """这一轮到目前的平均损失（各项损失相加）。
+    Ultralytics 8.4 起 tloss 是 {"box_loss": 张量, ...} 的字典，之前是一个张量（各项损失），刚开始时是 None"""
     t = getattr(trainer, "tloss", None)
+
+    def total(v) -> float:
+        if v is None:
+            return 0.0
+        if isinstance(v, dict):
+            return sum(total(x) for x in v.values())
+        if hasattr(v, "sum"):
+            return float(v.sum())
+        return float(v)
+
     try:
-        return float(t.sum()) if hasattr(t, "sum") else float(t or 0)
+        return total(t)
     except Exception:
         return 0.0
 
