@@ -3,6 +3,12 @@ import { t } from "./i18n";
 /** 各版本更新内容，更新后第一次打开软件时显示（新版本在前）。发版时在最前面加一条。 */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: "0.6.12",
+    items: [
+      t("修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。"),
+    ],
+  },
+  {
     version: "0.6.11",
     items: [
       t("页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。"),

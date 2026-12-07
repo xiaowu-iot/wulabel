@@ -2019,5 +2019,6 @@
   "重新加载": "Recharger",
   "界面报错（最近 {n} 条）": "Erreurs de l'interface ({n} dernières)",
   "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "Quand une page rencontre une erreur, seule cette zone affiche un message avec les boutons « Réessayer », « Retour à l'accueil » et « Commentaires » ; le menu de gauche reste utilisable et la fenêtre entière ne devient plus blanche.",
-  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Les erreurs de l'interface sont conservées sur cet ordinateur et jointes automatiquement aux journaux quand vous cliquez sur « Commentaires », pour aider l'auteur à trouver le problème."
+  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Les erreurs de l'interface sont conservées sur cet ordinateur et jointes automatiquement aux journaux quand vous cliquez sur « Commentaires », pour aider l'auteur à trouver le problème.",
+  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Corrigé : lors de l'entraînement de modèles Ultralytics (YOLO26, YOLO11, YOLOv8, etc.), la courbe de perte et la perte affichée dans la progression de la page Entraînement restaient à 0. Le modèle lui-même s'entraînait normalement et n'est pas affecté."
 }
