@@ -2019,5 +2019,6 @@
   "重新加载": "Tải lại",
   "界面报错（最近 {n} 条）": "Lỗi giao diện ({n} lỗi gần nhất)",
   "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "Khi một trang gặp lỗi, chỉ vùng đó hiện thông báo lỗi kèm các nút \"Thử lại\", \"Về trang chủ\", \"Phản hồi\"; menu bên trái vẫn dùng được, cả cửa sổ không còn bị trắng nữa.",
-  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Lỗi giao diện được ghi lại trên máy này và tự động đính kèm vào nhật ký khi bấm \"Phản hồi\", giúp tác giả tìm ra vấn đề."
+  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Lỗi giao diện được ghi lại trên máy này và tự động đính kèm vào nhật ký khi bấm \"Phản hồi\", giúp tác giả tìm ra vấn đề.",
+  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Sửa lỗi: khi huấn luyện mô hình Ultralytics (YOLO26, YOLO11, YOLOv8…), đường cong loss và loss trong tiến độ ở trang Huấn luyện luôn hiển thị 0. Bản thân mô hình vẫn huấn luyện bình thường, không bị ảnh hưởng."
 }

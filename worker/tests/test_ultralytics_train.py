@@ -65,6 +65,8 @@ class UltralyticsTrainTest(unittest.TestCase):
             metrics = [json.loads(ln) for ln in (out / "metrics.jsonl").read_text(encoding="utf-8").splitlines()]
             self.assertEqual(len(metrics), 1, metrics)
             self.assertIn("map50", metrics[0])
+            # 损失要是真实的数（Ultralytics 8.4 起 tloss 是字典，以前读成 0）
+            self.assertGreater(metrics[0]["loss"], 0, metrics)
             ev = json.loads((out / "eval.json").read_text(encoding="utf-8"))
             self.assertIn("val", ev["splits"])
             self.assertNotIn("reevaluated", ev)
@@ -81,6 +83,21 @@ class UltralyticsTrainTest(unittest.TestCase):
             out2 = tmp / "run2"
             train.run({**base, "out": str(out2), "init_weights": str(out / "native" / "weights" / "best.pt")})
             self.assertTrue((out2 / "model.onnx").exists())
+
+    def test_loss_formats(self):
+        import torch
+
+        from xlabel_worker.ul_train import _loss
+
+        class T:
+            def __init__(self, tloss):
+                self.tloss = tloss
+
+        # 8.4 起：各项损失的字典；以前：一个张量；刚开始：None
+        self.assertAlmostEqual(_loss(T({"box_loss": torch.tensor(1.5), "cls_loss": torch.tensor(2.0), "dfl_loss": torch.tensor(0.5)})), 4.0, places=4)
+        self.assertAlmostEqual(_loss(T(torch.tensor([1.5, 2.0, 0.5]))), 4.0, places=4)
+        self.assertEqual(_loss(T(None)), 0.0)
+        self.assertAlmostEqual(_loss(T({"box_loss": 1.0, "seg_loss": torch.tensor([0.25])})), 1.25, places=4)
 
     def test_extra_params(self):
         from xlabel_worker.ul_train import _parse_extra

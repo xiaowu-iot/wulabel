@@ -2019,5 +2019,6 @@
   "重新加载": "Muat ulang",
   "界面报错（最近 {n} 条）": "Galat antarmuka ({n} terakhir)",
   "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "Saat halaman mengalami galat, hanya area itu yang menampilkan pesan galat dengan tombol \"Coba lagi\", \"Kembali ke beranda\", dan \"Masukan\"; menu di kiri tetap bisa dipakai dan seluruh jendela tidak lagi menjadi putih.",
-  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Galat antarmuka disimpan di komputer ini dan otomatis dilampirkan ke log saat mengklik \"Masukan\", sehingga pembuat lebih mudah menemukan masalahnya."
+  "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Galat antarmuka disimpan di komputer ini dan otomatis dilampirkan ke log saat mengklik \"Masukan\", sehingga pembuat lebih mudah menemukan masalahnya.",
+  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Perbaikan: saat melatih model Ultralytics (YOLO26, YOLO11, YOLOv8, dll.), kurva loss dan loss di progres pada halaman Pelatihan selalu menunjukkan 0. Modelnya sendiri terlatih normal dan tidak terpengaruh."
 }
