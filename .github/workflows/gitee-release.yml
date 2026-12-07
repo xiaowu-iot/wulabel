@@ -1,0 +1,92 @@
+# GitHub 发行版发布后，在 Gitee 建同名发行版，把安装包（exe、dmg、两个 deb）传一份上去，国内下载快。
+# AppImage 太大（Gitee 免费仓库附件总共 1G），不传，官网和 README 里照旧链到 GitHub。
+# 需要仓库密钥 GITEE_TOKEN（Gitee 私人令牌，勾 projects 权限）。
+# 补传以前的版本：Actions → gitee-release → Run workflow，填版本号（比如 v0.6.12）。
+name: gitee-release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 版本号（比如 v0.6.12）
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  gitee:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      API: https://gitee.com/api/v5/repos/xiaowu-iot/wulabel
+    steps:
+      - name: 检查 Gitee 令牌
+        run: |
+          if [ -z "$GITEE_TOKEN" ]; then
+            echo "::error::仓库还没有设置密钥 GITEE_TOKEN"
+            exit 1
+          fi
+
+      - name: 从 GitHub 发行版下载安装包
+        run: |
+          V="${TAG#v}"
+          mkdir dist
+          for f in "Wulabel_${V}_x64-setup.exe" "Wulabel_${V}_universal.dmg" "Wulabel_${V}_amd64.deb" "Wulabel_${V}_arm64.deb"; do
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$f" -D dist
+          done
+          ls -la dist
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json name -q .name > name.txt
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > body.txt
+
+      - name: 等 Gitee 镜像同步到这个标签
+        run: |
+          for i in $(seq 1 20); do
+            if curl -sf "$API/tags?access_token=$GITEE_TOKEN&per_page=100" | jq -e --arg t "$TAG" 'map(.name) | index($t)' > /dev/null; then
+              echo "Gitee 上已有 $TAG"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::warning::等了 10 分钟 Gitee 上还没有 $TAG 标签，按 main 分支建"
+
+      - name: 建 Gitee 发行版并上传安装包
+        run: |
+          rel=$(curl -s "$API/releases/tags/$TAG?access_token=$GITEE_TOKEN")
+          id=$(echo "$rel" | jq -r '.id // empty' 2> /dev/null || true)
+          if [ -z "$id" ]; then
+            rel=$(curl -s -X POST "$API/releases" \
+              --form-string "access_token=$GITEE_TOKEN" \
+              --form-string "tag_name=$TAG" \
+              --form-string "name=$(cat name.txt)" \
+              --form-string "body=$(cat body.txt)" \
+              --form-string "prerelease=false" \
+              --form-string "target_commitish=main")
+            id=$(echo "$rel" | jq -r '.id // empty' 2> /dev/null || true)
+            if [ -z "$id" ]; then
+              echo "::error::建 Gitee 发行版失败：$rel"
+              exit 1
+            fi
+            echo "建好了 Gitee 发行版 $TAG"
+          else
+            echo "Gitee 上已有发行版 $TAG，只补传没传过的安装包"
+          fi
+          have=$(curl -s "$API/releases/$id/attach_files?access_token=$GITEE_TOKEN&per_page=100" | jq -r '.[].name' 2> /dev/null || true)
+          for f in dist/*; do
+            n=$(basename "$f")
+            if echo "$have" | grep -qxF "$n"; then
+              echo "已有 $n"
+              continue
+            fi
+            r=$(curl -s -X POST "$API/releases/$id/attach_files" --form-string "access_token=$GITEE_TOKEN" -F "file=@$f")
+            if ! echo "$r" | jq -e '.id' > /dev/null 2>&1; then
+              echo "::error::上传 $n 失败：$r"
+              exit 1
+            fi
+            echo "上传了 $n"
+          done
+          echo "::notice::Gitee 发行版：https://gitee.com/xiaowu-iot/wulabel/releases/tag/$TAG"
