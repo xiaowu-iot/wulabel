@@ -77,7 +77,9 @@ jobs:
             echo "Gitee 上已有发行版 $TAG，只补传没传过的安装包"
           fi
           have=$(curl -s "$API/releases/$id/attach_files?access_token=$GITEE_TOKEN&per_page=100" | jq -r '.[].name' 2> /dev/null || true)
-          for f in dist/*; do
+          failed=""
+          # 小的先传
+          for f in $(ls -Sr dist/*); do
             n=$(basename "$f")
             if echo "$have" | grep -qxF "$n"; then
               echo "已有 $n"
@@ -98,8 +100,13 @@ jobs:
             done
             if [ -z "$ok" ]; then
               echo "::error::上传 $n 失败"
-              exit 1
+              failed="$failed $n"
+              continue
             fi
             echo "上传了 $n"
           done
+          if [ -n "$failed" ]; then
+            echo "::error::这些没传上去：$failed（可以再 Run workflow 补传）"
+            exit 1
+          fi
           echo "::notice::Gitee 发行版：https://gitee.com/xiaowu-iot/wulabel/releases/tag/$TAG"
