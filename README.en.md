@@ -99,9 +99,9 @@ Questions and ideas are always welcome in Issues.
 If you'd like to, you can also buy the author a coffee. Every bit goes into keeping the project maintained. Thank you!
 
 <p>
-  <img src="docs/images/sponsor-wechat.png" alt="WeChat Pay" width="180">
-  &nbsp;&nbsp;
-  <img src="docs/images/sponsor-alipay.png" alt="Alipay" width="180">
+  <img src="docs/images/sponsor-card-wechat-en.png" alt="WeChat Pay" width="240">
+  &emsp;&emsp;&emsp;&emsp;&emsp;
+  <img src="docs/images/sponsor-card-alipay-en.png" alt="Alipay" width="240">
 </p>
 
 Please make sure the payee shows as "小物学长". Only the QR codes in this official repository are valid.

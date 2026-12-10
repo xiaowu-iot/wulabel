@@ -1,6 +1,6 @@
 name: sponsor-guard
 
-# 校验「支持项目」收款码：图片内容和 README 里的引用都不能被改
+# 校验「支持项目」收款码：二维码原图、README 里显示的收款卡片，以及 README 的引用都不能被改
 on:
   push:
   pull_request:
@@ -20,6 +20,10 @@ jobs:
           cat > /tmp/expected.sha256 <<'EOF'
           eb8f260e7a354a88051601848ef977c0c633bbb2a2a69ee24c24555ac3aa65e7  docs/images/sponsor-wechat.png
           28e1105c59c74d0dc1212a001ab3a0f64ccd4ec01fa86402bd9387567c870a3d  docs/images/sponsor-alipay.png
+          0b6819a29f6f4907a5162043b4889ae8a6c0dd16a53bf257800ae5b180db6823  docs/images/sponsor-card-wechat.png
+          f3c8402fbefb96aeb24780b45b13fa9e7b135029eca45ff9f86e2839e2ad7ea7  docs/images/sponsor-card-alipay.png
+          6f144987a1f074077248c16721acbb36bc0021d506152a9bcf725323530963e5  docs/images/sponsor-card-wechat-en.png
+          f85b5040f66fd78141d7dbf75022f710a4e4c1772154e2d351166ab414167846  docs/images/sponsor-card-alipay-en.png
           EOF
           sed -i 's/^ *//' /tmp/expected.sha256
           sha256sum --check --strict /tmp/expected.sha256
@@ -28,20 +32,16 @@ jobs:
         run: |
           set -eu
           fail=0
-          for f in README.md README.en.md; do
-            for img in docs/images/sponsor-wechat.png docs/images/sponsor-alipay.png; do
-              if ! grep -qF "<img src=\"$img\"" "$f"; then
-                echo "::error file=$f::missing <img src=\"$img\">"
-                fail=1
-              fi
+          check() {
+            f=$1; shift
+            for img in "$@"; do
+              grep -qF "<img src=\"$img\"" "$f" || { echo "::error file=$f::missing <img src=\"$img\">"; fail=1; }
             done
-            # 不允许出现别的收款码图片
-            others=$(grep -oE '<img src="[^"]*sponsor[^"]*"' "$f" | grep -vE 'docs/images/sponsor-(wechat|alipay)\.png"' || true)
-            if [ -n "$others" ]; then
-              echo "::error file=$f::unexpected sponsor image: $others"
-              fail=1
-            fi
-          done
-          grep -qF '小物学长' README.md || { echo "::error file=README.md::payee name missing"; fail=1; }
-          grep -qF '小物学长' README.en.md || { echo "::error file=README.en.md::payee name missing"; fail=1; }
+            # 不允许出现别的收款图片
+            others=$(grep -oE '<img src="[^"]*sponsor[^"]*"' "$f" | grep -vF "$(printf '<img src="%s"\n' "$@")" || true)
+            [ -z "$others" ] || { echo "::error file=$f::unexpected sponsor image: $others"; fail=1; }
+            grep -qF '小物学长' "$f" || { echo "::error file=$f::payee name missing"; fail=1; }
+          }
+          check README.md docs/images/sponsor-card-wechat.png docs/images/sponsor-card-alipay.png
+          check README.en.md docs/images/sponsor-card-wechat-en.png docs/images/sponsor-card-alipay-en.png
           exit $fail

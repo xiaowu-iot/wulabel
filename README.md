@@ -201,9 +201,9 @@ docs/                        使用教程、对接接口、打包发布
 如果你愿意，也可以请作者喝杯咖啡，所有支持都会用在项目的持续维护上。谢谢！
 
 <p>
-  <img src="docs/images/sponsor-wechat.png" alt="微信" width="180">
-  &nbsp;&nbsp;
-  <img src="docs/images/sponsor-alipay.png" alt="支付宝" width="180">
+  <img src="docs/images/sponsor-card-wechat.png" alt="微信支付" width="240">
+  &emsp;&emsp;&emsp;&emsp;&emsp;
+  <img src="docs/images/sponsor-card-alipay.png" alt="支付宝" width="240">
 </p>
 
 付款时请核对收款方为「小物学长」，收款码以本仓库（GitHub xiaowu-iot/wulabel、Gitee 官方仓库）为准，其他地方的复制品与本项目无关。
