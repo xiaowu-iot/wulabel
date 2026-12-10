@@ -106,13 +106,13 @@ If you'd like to, you can also buy the author a coffee. Every bit goes into keep
 
 Please make sure the payee shows as "小物学长". Only the QR codes in this official repository are valid.
 
-If you'd like to be listed, open an issue with the name (and GitHub profile) you want shown.
+Names are shown as they appear in the payment record (masked). If you'd like a different name or a link to your GitHub profile, open an issue.
 
 ### Thanks
 
 | Name | Date |
 |---|---|
-| No one yet | — |
+| 🦊\*u | 2026-12 |
 
 [See the full list](https://github.com/xiaowu-iot/.github/blob/main/SPONSORS.md)
 
