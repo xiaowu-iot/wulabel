@@ -192,6 +192,22 @@ docs/                        使用教程、对接接口、打包发布
 └─ .cache/thumbs/    缩略图（可删除，会自动重建）
 ```
 
+## 支持项目
+
+如果 wulabel 对你有帮助，欢迎点个 ⭐ Star，或者推荐给身边做视觉标注和模型训练的朋友，这是对项目最大的支持。
+
+遇到问题、有好的想法，欢迎提 Issue，每条都会看。
+
+如果你愿意，也可以请作者喝杯咖啡，所有支持都会用在项目的持续维护上。谢谢！
+
+<p>
+  <img src="docs/images/sponsor-wechat.png" alt="微信" width="180">
+  &nbsp;&nbsp;
+  <img src="docs/images/sponsor-alipay.png" alt="支付宝" width="180">
+</p>
+
+付款时请核对收款方为「小物学长」，收款码以本仓库（GitHub xiaowu-iot/wulabel、Gitee 官方仓库）为准，其他地方的复制品与本项目无关。
+
 ## 许可证
 
 [Apache-2.0](LICENSE)。第三方代码（YOLOX，Apache-2.0）见 [NOTICE](NOTICE)。

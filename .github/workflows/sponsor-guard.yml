@@ -1,0 +1,47 @@
+name: sponsor-guard
+
+# 校验「支持项目」收款码：图片内容和 README 里的引用都不能被改
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sponsor-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check QR code images
+        run: |
+          set -eu
+          cat > /tmp/expected.sha256 <<'EOF'
+          eb8f260e7a354a88051601848ef977c0c633bbb2a2a69ee24c24555ac3aa65e7  docs/images/sponsor-wechat.png
+          28e1105c59c74d0dc1212a001ab3a0f64ccd4ec01fa86402bd9387567c870a3d  docs/images/sponsor-alipay.png
+          EOF
+          sed -i 's/^ *//' /tmp/expected.sha256
+          sha256sum --check --strict /tmp/expected.sha256
+
+      - name: Check README references
+        run: |
+          set -eu
+          fail=0
+          for f in README.md README.en.md; do
+            for img in docs/images/sponsor-wechat.png docs/images/sponsor-alipay.png; do
+              if ! grep -qF "<img src=\"$img\"" "$f"; then
+                echo "::error file=$f::missing <img src=\"$img\">"
+                fail=1
+              fi
+            done
+            # 不允许出现别的收款码图片
+            others=$(grep -oE '<img src="[^"]*sponsor[^"]*"' "$f" | grep -vE 'docs/images/sponsor-(wechat|alipay)\.png"' || true)
+            if [ -n "$others" ]; then
+              echo "::error file=$f::unexpected sponsor image: $others"
+              fail=1
+            fi
+          done
+          grep -qF '小物学长' README.md || { echo "::error file=README.md::payee name missing"; fail=1; }
+          grep -qF '小物学长' README.en.md || { echo "::error file=README.en.md::payee name missing"; fail=1; }
+          exit $fail

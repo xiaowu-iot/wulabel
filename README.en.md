@@ -90,6 +90,22 @@ UI text uses the Chinese source string as the key. Translations live in three pl
 
 Missing entries fall back to English, then Chinese. Run `python apps/desktop/scripts/i18n_check.py` to see untranslated text and missing entries per language. Corrections to translations are very welcome — open an issue or a pull request.
 
+## Support
+
+If wulabel helps you, please give it a ⭐ Star or share it with others working on vision labeling and model training. That means a lot.
+
+Questions and ideas are always welcome in Issues.
+
+If you'd like to, you can also buy the author a coffee. Every bit goes into keeping the project maintained. Thank you!
+
+<p>
+  <img src="docs/images/sponsor-wechat.png" alt="WeChat Pay" width="180">
+  &nbsp;&nbsp;
+  <img src="docs/images/sponsor-alipay.png" alt="Alipay" width="180">
+</p>
+
+Please make sure the payee shows as "小物学长". Only the QR codes in this official repository are valid.
+
 ## License
 
 [Apache-2.0](LICENSE). Third-party code (YOLOX, Apache-2.0) is listed in [NOTICE](NOTICE).
