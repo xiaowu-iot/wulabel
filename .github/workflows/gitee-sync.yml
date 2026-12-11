@@ -1,0 +1,38 @@
+# 同步到 Gitee：推送分支或标签后，把 GitHub 上的全部分支和标签推到 gitee.com/xiaowu-iot/wulabel
+# 需要仓库 secret GITEE_TOKEN（Gitee 私人令牌，勾 projects）；没配时只提示不报错
+name: gitee-sync
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  delete:
+  workflow_dispatch:
+
+concurrency:
+  group: gitee-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.repository == 'xiaowu-iot/wulabel'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 同步到 Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_USER: ${{ vars.GITEE_USER || 'xiaowu-iot' }}
+          GITEE_REPO: xiaowu-iot/wulabel
+        run: |
+          if [ -z "$GITEE_TOKEN" ]; then
+            echo "::warning::没有配置 GITEE_TOKEN，跳过同步"
+            exit 0
+          fi
+          git clone --quiet --bare "https://github.com/${GITHUB_REPOSITORY}.git" repo.git
+          cd repo.git
+          git remote add gitee "https://${GITEE_USER}:${GITEE_TOKEN}@gitee.com/${GITEE_REPO}.git"
+          git push --force --prune gitee 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
