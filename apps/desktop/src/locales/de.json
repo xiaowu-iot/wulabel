@@ -2020,5 +2020,6 @@
   "界面报错（最近 {n} 条）": "Oberflächenfehler (letzte {n})",
   "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "Tritt auf einer Seite ein Fehler auf, zeigt nur dieser Bereich eine Fehlermeldung mit „Erneut versuchen“, „Zur Startseite“ und „Feedback“; das Menü links funktioniert weiter, und das ganze Fenster wird nicht mehr weiß.",
   "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Oberflächenfehler werden auf diesem Computer gespeichert und beim Klick auf „Feedback“ automatisch an die Logs angehängt, damit der Autor das Problem findet.",
-  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Behoben: Beim Training von Ultralytics-Modellen (YOLO26, YOLO11, YOLOv8 usw.) zeigten die Verlustkurve und der Verlust im Fortschritt auf der Trainingsseite immer 0. Das Modell selbst wurde normal trainiert und ist nicht betroffen."
+  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Behoben: Beim Training von Ultralytics-Modellen (YOLO26, YOLO11, YOLOv8 usw.) zeigten die Verlustkurve und der Verlust im Fortschritt auf der Trainingsseite immer 0. Das Modell selbst wurde normal trainiert und ist nicht betroffen.",
+  "修复：部分电脑上在部署页导出模型时，页面出错（显示「这个页面出错了」或白屏）。": "Behoben: Auf manchen Computern zeigte die Seite „Bereitstellen“ beim Exportieren eines Modells einen Fehler (Fehlermeldung oder weißer Bildschirm)."
 }

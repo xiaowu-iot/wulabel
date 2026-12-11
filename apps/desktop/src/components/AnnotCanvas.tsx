@@ -137,7 +137,9 @@ export default function AnnotCanvas(p: Props) {
   }, [size.w, size.h, p.imgW, p.imgH]);
 
   useEffect(fit, [fit, p.src, p.fitSignal]);
-  useEffect(() => p.onScale?.(view.s), [view.s, p.onScale]);
+  useEffect(() => {
+    p.onScale?.(view.s);
+  }, [view.s, p.onScale]);
 
   // 按住空格拖动画面
   useEffect(() => {

@@ -23,9 +23,8 @@ from .i18n import tr
 from .protocol import log, warn
 from .yolox import YOLOPAFPN, YOLOX, YOLOXHead, ModelEMA
 
-# 预训练权重：官方 GitHub release 0.1.1rc0（Apache-2.0，COCO 训练）。先试官网镜像，再试 GitHub
+# 预训练权重：官方 GitHub release 0.1.1rc0（Apache-2.0，COCO 训练）。官网镜像已停用，只从 GitHub 下
 WEIGHT_URLS = (
-    "https://wulabel.xiaowuiot.com/models/yolox/{}",
     "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/{}",
 )
 

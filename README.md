@@ -8,7 +8,7 @@
 
 [English](README.en.md) · [官网](https://wulabel.xiaowuiot.com) · [下载](#下载) · [使用教程](https://wulabel.xiaowuiot.com/guide.html) · [版本历史](#版本历史) · [交流群](https://wulabel.xiaowuiot.com/#contact)
 
-[![最新版本](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC-v0.6.12-brightgreen)](https://github.com/xiaowu-iot/wulabel/releases)
+[![最新版本](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC-v0.6.13-brightgreen)](https://github.com/xiaowu-iot/wulabel/releases)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-Apache--2.0-blue)](LICENSE)
 [![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#下载)
 [![QQ](https://img.shields.io/badge/QQ-177183719-12B7F5?logo=tencentqq&logoColor=white)](#联系作者)
@@ -29,14 +29,14 @@
 
 ## 下载
 
-最新版 **v0.6.12**（Windows 10 / 11 64 位、macOS 11 及以上、Linux x86_64 和 ARM64；Mac 版 Apple 芯片和 Intel 通用）：
+最新版 **v0.6.13**（Windows 10 / 11 64 位、macOS 11 及以上、Linux x86_64 和 ARM64；Mac 版 Apple 芯片和 Intel 通用）：
 
 | 系统 | Gitee 下载（国内推荐） | GitHub 下载 |
 |---|---|---|
-| Windows | [Wulabel_0.6.12_x64-setup.exe](https://gitee.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_x64-setup.exe) | [Wulabel_0.6.12_x64-setup.exe](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_x64-setup.exe) |
-| macOS | [Wulabel_0.6.12_universal.dmg](https://gitee.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_universal.dmg) | [Wulabel_0.6.12_universal.dmg](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_universal.dmg) |
-| Linux（Ubuntu、Debian、统信 UOS、麒麟等） | [Wulabel_0.6.12_amd64.deb](https://gitee.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_amd64.deb) · [Wulabel_0.6.12_amd64.AppImage](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_amd64.AppImage) | [.deb](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_amd64.deb) · [.AppImage](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_amd64.AppImage) |
-| Linux ARM64（飞腾、鲲鹏等） | [Wulabel_0.6.12_arm64.deb](https://gitee.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_arm64.deb) · [Wulabel_0.6.12_aarch64.AppImage](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_aarch64.AppImage) | [.deb](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_arm64.deb) · [.AppImage](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.12/Wulabel_0.6.12_aarch64.AppImage) |
+| Windows | [Wulabel_0.6.13_x64-setup.exe](https://gitee.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_x64-setup.exe) | [Wulabel_0.6.13_x64-setup.exe](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_x64-setup.exe) |
+| macOS | [Wulabel_0.6.13_universal.dmg](https://gitee.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_universal.dmg) | [Wulabel_0.6.13_universal.dmg](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_universal.dmg) |
+| Linux（Ubuntu、Debian、统信 UOS、麒麟等） | [Wulabel_0.6.13_amd64.deb](https://gitee.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_amd64.deb) · [Wulabel_0.6.13_amd64.AppImage](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_amd64.AppImage) | [.deb](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_amd64.deb) · [.AppImage](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_amd64.AppImage) |
+| Linux ARM64（飞腾、鲲鹏等） | [Wulabel_0.6.13_arm64.deb](https://gitee.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_arm64.deb) · [Wulabel_0.6.13_aarch64.AppImage](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_aarch64.AppImage) | [.deb](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_arm64.deb) · [.AppImage](https://github.com/xiaowu-iot/wulabel/releases/download/v0.6.13/Wulabel_0.6.13_aarch64.AppImage) |
 
 历史版本：[GitHub Releases](https://github.com/xiaowu-iot/wulabel/releases) · [Gitee 发行版](https://gitee.com/xiaowu-iot/wulabel/releases)（Gitee 上没有 AppImage）
 
@@ -44,7 +44,7 @@
 
 - **Windows**：双击安装。弹出「Windows 已保护你的电脑」时，点「更多信息」→「仍要运行」（安装包还没有代码签名）。
 - **macOS**：打开 .dmg，把 Wulabel 拖进「应用程序」。提示「无法验证开发者」时，在「应用程序」里右键 Wulabel →「打开」；macOS 15 以后到「系统设置 → 隐私与安全性」点「仍要打开」。提示「已损坏」的话，在终端执行 `xattr -cr /Applications/Wulabel.app`。
-- **Linux**：.deb 用 `sudo apt install ./Wulabel_0.6.12_amd64.deb` 安装，装好后在应用菜单里找 Wulabel；也可以用 .AppImage：`chmod +x Wulabel_0.6.12_amd64.AppImage` 后双击运行，不用安装。ARM 电脑（飞腾、鲲鹏）下载文件名带 arm64 / aarch64 的，用法一样。
+- **Linux**：.deb 用 `sudo apt install ./Wulabel_0.6.13_amd64.deb` 安装，装好后在应用菜单里找 Wulabel；也可以用 .AppImage：`chmod +x Wulabel_0.6.13_amd64.AppImage` 后双击运行，不用安装。ARM 电脑（飞腾、鲲鹏）下载文件名带 arm64 / aarch64 的，用法一样。
 - 装好后到「设置」页点「一键安装训练环境」。只标注、不训练可以跳过。
 
 ## 功能一览
@@ -66,6 +66,7 @@
 
 | 版本 | 日期 | 主要内容 |
 |---|---|---|
+| [v0.6.13](https://github.com/xiaowu-iot/wulabel/releases/tag/v0.6.13) | 2026-12-11 | 修复部分电脑上部署页导出模型时页面出错（白屏）；YOLOX 预训练权重改从 GitHub 下载 |
 | [v0.6.12](https://github.com/xiaowu-iot/wulabel/releases/tag/v0.6.12) | 2026-12-07 | 修复用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时损失曲线一直显示为 0 |
 | [v0.6.11](https://github.com/xiaowu-iot/wulabel/releases/tag/v0.6.11) | 2026-12-05 | 页面出错时只显示出错提示，不再整个窗口变白；反馈时自动附上界面报错 |
 | [v0.6.10](https://github.com/xiaowu-iot/wulabel/releases/tag/v0.6.10) | 2026-12-02 | 训练时可以先跳过某些类别（标注留着，这次不参与训练）；修复导入外部模型报错 |

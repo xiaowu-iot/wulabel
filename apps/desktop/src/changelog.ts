@@ -3,6 +3,12 @@ import { t } from "./i18n";
 /** 各版本更新内容，更新后第一次打开软件时显示（新版本在前）。发版时在最前面加一条。 */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: "0.6.13",
+    items: [
+      t("修复：部分电脑上在部署页导出模型时，页面出错（显示「这个页面出错了」或白屏）。"),
+    ],
+  },
+  {
     version: "0.6.12",
     items: [
       t("修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。"),

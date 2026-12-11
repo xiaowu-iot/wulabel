@@ -15,7 +15,9 @@ export function ThresholdPanel({ th, isCls }: { th: Thresholds; isCls: boolean }
   const curve = th.curve;
   const bestIdx = Math.max(0, curve.findIndex((c) => c.conf === th.best.conf));
   const [idx, setIdx] = useState(bestIdx);
-  useEffect(() => setIdx(bestIdx), [bestIdx, th]);
+  useEffect(() => {
+    setIdx(bestIdx);
+  }, [bestIdx, th]);
   const cur = curve[idx] ?? th.best;
 
   return (
@@ -134,7 +136,9 @@ export function FpTestPanel({ run, defaultConf }: { run: RunInfo; defaultConf: n
   /** 刚加进数据集的那批：张数和图片 id（去标注这批） */
   const [added, setAdded] = useState<{ n: number; ids: number[] } | null>(null);
 
-  useEffect(() => setConf(defaultConf), [defaultConf]);
+  useEffect(() => {
+    setConf(defaultConf);
+  }, [defaultConf]);
 
   const pick = async () => {
     const f = await open({ title: t("选择没有目标的视频"), filters: [{ name: t("视频"), extensions: ["mp4", "mov", "mkv", "avi", "webm", "flv", "ts", "m4v", "wmv"] }] });
