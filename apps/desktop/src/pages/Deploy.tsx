@@ -75,7 +75,9 @@ function FolderPicker({ value, onChange, title }: { value: string; onChange: (v:
 
 function LogBox({ lines }: { lines: string[] }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollTo(0, ref.current.scrollHeight), [lines]);
+  useEffect(() => {
+    ref.current?.scrollTo(0, ref.current.scrollHeight);
+  }, [lines]);
   if (lines.length === 0) return null;
   return (
     <div ref={ref} className="logbox" style={{ height: 140, marginTop: 12 }}>

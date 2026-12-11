@@ -2020,5 +2020,6 @@
   "界面报错（最近 {n} 条）": "Interface errors (last {n})",
   "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "When a page runs into an error, only that area shows an error message with \"Retry\", \"Back to home\" and \"Feedback\" buttons; the menu on the left keeps working and the whole window no longer goes blank.",
   "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Interface errors are kept on this computer and attached to the logs when you click \"Feedback\", so the author can find the problem.",
-  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Fixed: when training Ultralytics models (YOLO26, YOLO11, YOLOv8, etc.), the loss curve and the loss in the progress on the Train page always showed 0. The model itself trained normally and is not affected."
+  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Fixed: when training Ultralytics models (YOLO26, YOLO11, YOLOv8, etc.), the loss curve and the loss in the progress on the Train page always showed 0. The model itself trained normally and is not affected.",
+  "修复：部分电脑上在部署页导出模型时，页面出错（显示「这个页面出错了」或白屏）。": "Fixed: on some computers, the Deploy page showed an error (\"This page ran into a problem\" or a blank screen) when exporting a model."
 }

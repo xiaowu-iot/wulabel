@@ -2020,5 +2020,6 @@
   "界面报错（最近 {n} 条）": "Erros da interface (últimos {n})",
   "页面出错时只在这一块显示出错提示，有「重试」「回到首页」「反馈」按钮，左边菜单照常能用，不会再整个窗口变白。": "Quando uma página dá erro, só essa área mostra o aviso com os botões \"Tentar novamente\", \"Voltar ao início\" e \"Feedback\"; o menu à esquerda continua funcionando e a janela inteira não fica mais em branco.",
   "界面上的报错会记在本机，点「反馈」时自动附在日志里，方便作者找到问题。": "Os erros da interface ficam registrados neste computador e vão anexados aos logs automaticamente ao clicar em \"Feedback\", para o autor encontrar o problema.",
-  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Corrigido: ao treinar modelos do Ultralytics (YOLO26, YOLO11, YOLOv8 etc.), a curva de perda e a perda no progresso da página Treinar sempre mostravam 0. O modelo em si treinava normalmente e não é afetado."
+  "修复：用 Ultralytics 模型（YOLO26、YOLO11、YOLOv8 等）训练时，训练页的损失曲线和进度里的损失一直显示为 0。模型本身训练正常，不受影响。": "Corrigido: ao treinar modelos do Ultralytics (YOLO26, YOLO11, YOLOv8 etc.), a curva de perda e a perda no progresso da página Treinar sempre mostravam 0. O modelo em si treinava normalmente e não é afetado.",
+  "修复：部分电脑上在部署页导出模型时，页面出错（显示「这个页面出错了」或白屏）。": "Corrigido: em alguns computadores, a página Implantar mostrava um erro (mensagem de erro ou tela branca) ao exportar um modelo."
 }
