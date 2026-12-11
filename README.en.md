@@ -13,6 +13,7 @@ English · [简体中文](README.md)
 [![Latest release](https://img.shields.io/badge/release-v0.6.12-brightgreen)](https://github.com/xiaowu-iot/wulabel/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#download)
+[![QQ](https://img.shields.io/badge/QQ-177183719-12B7F5?logo=tencentqq&logoColor=white)](#contact)
 
 </div>
 
@@ -106,7 +107,7 @@ If you'd like to, you can also buy the author a coffee. Every bit goes into keep
 
 Please make sure the payee shows as "小物学长". Only the QR codes in this official repository are valid.
 
-Names are shown as they appear in the payment record (masked). If you'd like a different name or a link to your GitHub profile, open an issue.
+Names are shown as they appear in the payment record (masked). If you'd like a different name or a link to your GitHub profile, open an issue or message me on QQ (177183719).
 
 ### Thanks
 
@@ -120,4 +121,10 @@ Names are shown as they appear in the payment record (masked). If you'd like a d
 
 [Apache-2.0](LICENSE). Third-party code (YOLOX, Apache-2.0) is listed in [NOTICE](NOTICE).
 
-Author: 小物学长 (177183719@qq.com). Questions and feature requests: [GitHub Issues](https://github.com/xiaowu-iot/wulabel/issues) or email.
+## Contact
+
+Author: 小物学长
+
+- **QQ**: 177183719
+- **Email**: 177183719@qq.com
+- Questions and feature requests: [GitHub Issues](https://github.com/xiaowu-iot/wulabel/issues) or email

@@ -11,6 +11,7 @@
 [![最新版本](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC-v0.6.12-brightgreen)](https://github.com/xiaowu-iot/wulabel/releases)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-Apache--2.0-blue)](LICENSE)
 [![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#下载)
+[![QQ](https://img.shields.io/badge/QQ-177183719-12B7F5?logo=tencentqq&logoColor=white)](#联系作者)
 
 </div>
 
@@ -208,7 +209,7 @@ docs/                        使用教程、对接接口、打包发布
 
 付款时请核对收款方为「小物学长」，收款码以本仓库（GitHub xiaowu-iot/wulabel、Gitee 官方仓库）为准，其他地方的复制品与本项目无关。
 
-名单按付款记录显示的昵称列出（已打码）；想换成别的昵称或附上 GitHub 主页，可以提个 Issue 或在公众号私信告诉我。
+名单按付款记录显示的昵称列出（已打码）；想换成别的昵称或附上 GitHub 主页，可以提个 Issue、加 QQ 177183719，或在公众号私信告诉我。
 
 ### 致谢
 
@@ -222,4 +223,10 @@ docs/                        使用教程、对接接口、打包发布
 
 [Apache-2.0](LICENSE)。第三方代码（YOLOX，Apache-2.0）见 [NOTICE](NOTICE)。
 
-作者：小物学长，邮箱 177183719@qq.com。使用问题、功能建议欢迎提 [Issue](https://github.com/xiaowu-iot/wulabel/issues)、发邮件，或到[官网](https://wulabel.xiaowuiot.com/#contact)找作者、进交流群。
+## 联系作者
+
+作者：小物学长
+
+- **QQ**：177183719
+- **邮箱**：177183719@qq.com
+- 使用问题、功能建议欢迎提 [Issue](https://github.com/xiaowu-iot/wulabel/issues)，或到[官网](https://wulabel.xiaowuiot.com/#contact)加微信、进交流群
