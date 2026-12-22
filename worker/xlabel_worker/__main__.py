@@ -17,6 +17,10 @@ import traceback
 
 
 def main() -> int:
+    # Windows 上先加载训练环境带的新版 VC++ 运行库（sitecustomize 已经做过的话这里什么都不做）
+    from . import vcrt
+
+    vcrt.preload()
     # 桌面端按 UTF-8 解析输出
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     sys.stdin.reconfigure(encoding="utf-8")

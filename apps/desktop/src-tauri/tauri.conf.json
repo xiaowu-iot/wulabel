@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Wulabel",
-  "version": "0.6.19",
+  "version": "0.6.20",
   "identifier": "com.xiaowuiot.wulabel",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -35,6 +35,7 @@
       }
     },
     "resources": {
+      "../../../worker/sitecustomize.py": "worker/sitecustomize.py",
       "../../../worker/xlabel_worker/*.py": "worker/xlabel_worker/",
       "../../../worker/xlabel_worker/yolox/*.py": "worker/xlabel_worker/yolox/",
       "../../../worker/xlabel_worker/locales/*.json": "worker/xlabel_worker/locales/",

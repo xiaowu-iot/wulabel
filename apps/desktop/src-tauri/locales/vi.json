@@ -471,5 +471,10 @@
   "文件被占用：可能还有训练环境的 python.exe 在运行。请关掉 Wulabel（还不行就重启电脑）后再重新安装。": "Tệp đang bị sử dụng: có thể python.exe của môi trường huấn luyện vẫn đang chạy. Hãy đóng Wulabel (nếu vẫn không được thì khởi động lại máy) rồi cài lại.",
   "正在安装训练环境，装好后再试": "Đang cài môi trường huấn luyện, hãy thử lại sau khi cài xong",
   "正在训练，请先停止训练再安装训练环境": "Đang huấn luyện, hãy dừng huấn luyện trước khi cài môi trường huấn luyện",
-  "正在批量预标注，请等它结束或先停止，再安装训练环境": "Đang gán nhãn trước hàng loạt, hãy đợi xong hoặc dừng lại rồi mới cài môi trường huấn luyện"
+  "正在批量预标注，请等它结束或先停止，再安装训练环境": "Đang gán nhãn trước hàng loạt, hãy đợi xong hoặc dừng lại rồi mới cài môi trường huấn luyện",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Có thể bộ thư viện Visual C++ trên máy đã quá cũ. Hãy cài lại môi trường huấn luyện (sẽ kèm bộ thư viện mới hơn) rồi thử lại",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Có thể bộ thư viện Visual C++ trên máy đã quá cũ. Hãy cài Visual C++ Redistributable x64 mới nhất ({url}), khởi động lại máy rồi thử lại",
+  "检查 {module} 时进程异常退出（退出码 {code}）": "Tiến trình bị dừng bất thường khi kiểm tra {module} (mã thoát {code})",
+  "进程退出码 {code}": "Mã thoát của tiến trình {code}",
+  "系统 VC++ 运行库版本：{v}": "Phiên bản Visual C++ runtime của hệ thống: {v}"
 }

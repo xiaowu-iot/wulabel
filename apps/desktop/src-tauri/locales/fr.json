@@ -471,5 +471,10 @@
   "文件被占用：可能还有训练环境的 python.exe 在运行。请关掉 Wulabel（还不行就重启电脑）后再重新安装。": "Fichier en cours d'utilisation : un python.exe de l'environnement d'entraînement est peut-être encore en cours d'exécution. Fermez Wulabel (redémarrez l'ordinateur si cela ne suffit pas) puis réinstallez.",
   "正在安装训练环境，装好后再试": "L'environnement d'entraînement est en cours d'installation. Réessayez une fois terminé",
   "正在训练，请先停止训练再安装训练环境": "Un entraînement est en cours. Arrêtez-le avant d'installer l'environnement d'entraînement",
-  "正在批量预标注，请等它结束或先停止，再安装训练环境": "Une pré-annotation par lot est en cours. Attendez qu'elle se termine ou arrêtez-la, puis installez l'environnement d'entraînement"
+  "正在批量预标注，请等它结束或先停止，再安装训练环境": "Une pré-annotation par lot est en cours. Attendez qu'elle se termine ou arrêtez-la, puis installez l'environnement d'entraînement",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Le runtime Visual C++ de cet ordinateur est peut-être trop ancien. Réinstallez l'environnement d'entraînement (il inclura un runtime plus récent) puis réessayez",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Le runtime Visual C++ de cet ordinateur est peut-être trop ancien. Installez le dernier Visual C++ Redistributable x64 ({url}), redémarrez l'ordinateur puis réessayez",
+  "检查 {module} 时进程异常退出（退出码 {code}）": "Le processus s'est arrêté anormalement pendant la vérification de {module} (code de sortie {code})",
+  "进程退出码 {code}": "Code de sortie du processus {code}",
+  "系统 VC++ 运行库版本：{v}": "Version du runtime Visual C++ du système : {v}"
 }

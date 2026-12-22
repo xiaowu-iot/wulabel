@@ -150,5 +150,7 @@
   "先在图上框几个示例": "Tandai beberapa contoh di gambar dulu",
   "这张显卡（{gpu}）用半精度训练容易算出异常值，已改用全精度训练": "GPU ini ({gpu}) mudah menghasilkan nilai tidak valid saat pelatihan presisi setengah. Beralih ke presisi penuh.",
   "之前半精度训练出现过异常损失，这次直接用全精度训练": "Pelatihan presisi setengah sebelumnya menghasilkan loss tidak valid. Kali ini memakai presisi penuh.",
-  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Pelatihan presisi setengah menghasilkan loss tidak valid {n} batch berturut-turut. Beralih ke presisi penuh dan pelatihan dilanjutkan."
+  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Pelatihan presisi setengah menghasilkan loss tidak valid {n} batch berturut-turut. Beralih ke presisi penuh dan pelatihan dilanjutkan.",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Runtime Visual C++ di komputer ini mungkin terlalu lama. Silakan instal ulang lingkungan pelatihan (akan menyertakan runtime yang lebih baru) lalu coba lagi",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Runtime Visual C++ di komputer ini mungkin terlalu lama. Silakan instal Visual C++ Redistributable x64 terbaru ({url}), mulai ulang komputer, lalu coba lagi"
 }

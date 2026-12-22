@@ -370,7 +370,8 @@ impl Runtime {
             .find(|v| v["type"] == "env")
             .ok_or_else(|| {
                 let err = String::from_utf8_lossy(&out.stderr);
-                msg(t!("训练环境检查失败：{e}", e = last_lines(&err, 6)))
+                let e = check_failure(&text, &err, out.status.code(), cfg!(windows), has_bundled_runtime(&py));
+                msg(t!("训练环境检查失败：{e}", e = e))
             })?;
         *self.check_cache.lock() = Some((key, v.clone()));
         Ok(v)
@@ -421,7 +422,13 @@ impl Runtime {
     /// 安装时右下角显示「安装组件 xxx」，输出也写到 install.log
     pub fn ensure_package(&self, module: &str, package: &str, log: &(dyn Fn(String) + Sync)) -> AppResult<()> {
         let py = self.python().ok_or_else(|| msg(t!("还没有训练环境，请先到「设置」里安装")))?;
-        let ok = command(&py).args(["-c", &format!("import {module}")]).output().map(|o| o.status.success()).unwrap_or(false);
+        // 带上 worker 目录：Windows 上先加载训练环境带的 VC++ 运行库，不然旧运行库会让导入直接崩溃
+        let ok = command(&py)
+            .args(["-c", &format!("import {module}")])
+            .env("PYTHONPATH", &self.worker_dir)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
         if ok {
             return Ok(());
         }
@@ -453,7 +460,12 @@ impl Runtime {
     /// 它依赖完整版 opencv-python，和环境里的 opencv-python-headless 都提供 cv2、会互相覆盖，装完删掉完整版、重装 headless 版
     pub fn ensure_ultralytics(&self, log: &(dyn Fn(String) + Sync)) -> AppResult<()> {
         let py = self.python().ok_or_else(|| msg(t!("还没有训练环境，请先到「设置」里安装")))?;
-        let has = command(&py).args(["-c", "import ultralytics"]).output().map(|o| o.status.success()).unwrap_or(false);
+        let has = command(&py)
+            .args(["-c", "import ultralytics"])
+            .env("PYTHONPATH", &self.worker_dir)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
         if has {
             return Ok(());
         }
@@ -630,6 +642,10 @@ impl Runtime {
         log(t!("【4/5】安装其他依赖"));
         let mut c = command(&uv);
         c.args(["pip", "install", "--python"]).arg(&py).args(["numpy", "pillow", "onnx", "onnxruntime", "opencv-python-headless"]);
+        if cfg!(windows) {
+            // 新版 VC++ 运行库放进训练环境：系统里的太旧时 worker 启动先加载它（见 worker/xlabel_worker/vcrt.py），不用装系统运行库、不要管理员权限
+            c.arg(VC_RUNTIME_PKG);
+        }
         if china {
             c.args(["--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple"]);
         }
@@ -957,6 +973,69 @@ fn torchvision_for(torch: &str) -> String {
 
 fn http_get_text(url: &str) -> AppResult<String> {
     Ok(String::from_utf8_lossy(&http_get(url)?).into_owned())
+}
+
+/// Windows 上随训练环境装的 VC++ 运行库（PyPI 上的 msvc-runtime 包，DLL 放在环境根目录）
+const VC_RUNTIME_PKG: &str = "msvc-runtime>=14.44";
+const VC_REDIST: &str = "https://aka.ms/vs/17/release/vc_redist.x64.exe";
+
+/// 训练环境里有没有带 VC++ 运行库（python.exe 所在目录或上一级有 msvcp140.dll）
+fn has_bundled_runtime(py: &Path) -> bool {
+    let dir = py.parent();
+    [dir, dir.and_then(Path::parent)].into_iter().flatten().any(|d| d.join("msvcp140.dll").is_file())
+}
+
+/// 进程退出码：Windows 上用 0xC0000005 这种写法
+fn exit_code_text(code: Option<i32>, windows: bool) -> String {
+    match code {
+        Some(c) if windows => format!("0x{:08X}", c as u32),
+        Some(c) => c.to_string(),
+        None => "?".to_string(),
+    }
+}
+
+/// 环境检查没拿到结果时的说明：worker 报的错、stderr 最后几行、退出码、崩溃时正在检查的组件；
+/// Windows 上看着像 VC++ 运行库太旧（进程访问冲突崩溃、DLL 加载失败）时，加上怎么处理和系统运行库版本
+fn check_failure(stdout: &str, stderr: &str, code: Option<i32>, windows: bool, bundled: bool) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut module: Option<String> = None;
+    let mut vc: Option<String> = None;
+    for v in stdout.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok()) {
+        match v["type"].as_str() {
+            Some("error") => {
+                if let Some(m) = v["msg"].as_str() {
+                    parts.push(m.to_string());
+                }
+            }
+            Some("checking") => module = v["module"].as_str().map(str::to_string),
+            Some("sys") => vc = Some(v["vcRuntime"]["msvcp140"].as_str().unwrap_or("-").to_string()),
+            _ => {}
+        }
+    }
+    let err = last_lines(stderr, 6);
+    if !err.is_empty() {
+        parts.push(err);
+    }
+    let code_text = exit_code_text(code, windows);
+    match &module {
+        Some(m) if parts.is_empty() => parts.push(t!("检查 {module} 时进程异常退出（退出码 {code}）", module = m, code = code_text)),
+        _ => parts.push(t!("进程退出码 {code}", code = code_text)),
+    }
+    let all = parts.join("\n");
+    let crashed = windows && code.is_some_and(|c| c as u32 == 0xC000_0005);
+    if windows && (crashed || all.to_lowercase().contains("dll load failed")) {
+        let hint = if bundled {
+            t!("可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试", url = VC_REDIST)
+        } else {
+            t!("可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试")
+        };
+        let mut out = format!("{hint}\n{all}");
+        if let Some(v) = vc {
+            out.push_str(&format!("\n{}", t!("系统 VC++ 运行库版本：{v}", v = v)));
+        }
+        return out;
+    }
+    all
 }
 
 fn last_lines(s: &str, n: usize) -> String {
@@ -1394,6 +1473,36 @@ mod tests {
 
     fn gpu(cuda: &str) -> Gpu {
         Gpu { name: "x".into(), vram_mb: 8000, driver: "1".into(), cuda: cuda.into() }
+    }
+
+    #[test]
+    fn exit_codes() {
+        assert_eq!(exit_code_text(Some(-1073741819), true), "0xC0000005");
+        assert_eq!(exit_code_text(Some(1), true), "0x00000001");
+        assert_eq!(exit_code_text(Some(139), false), "139");
+        assert_eq!(exit_code_text(None, false), "?");
+    }
+
+    #[test]
+    fn check_failure_text() {
+        let sys = r#"{"type": "sys", "vcRuntime": {"msvcp140": "14.34.31931.0", "bundled": null}}"#;
+        let stdout = format!("{sys}\n{{\"type\": \"checking\", \"module\": \"torch\"}}\n{{\"type\": \"checking\", \"module\": \"onnxruntime\"}}\n");
+        // 导入 onnxruntime 时访问冲突崩溃：什么输出都没有，也要说清楚在检查谁、退出码、运行库的处理办法和版本
+        let e = check_failure(&stdout, "", Some(0xC000_0005_u32 as i32), true, false);
+        assert!(e.contains("onnxruntime") && e.contains("0xC0000005"), "{e}");
+        assert!(e.contains("VC++") && e.contains("重新安装训练环境") && e.contains("14.34.31931.0"), "{e}");
+        // 已经带了运行库还崩：让装系统的运行库
+        let e = check_failure(&stdout, "", Some(0xC000_0005_u32 as i32), true, true);
+        assert!(e.contains("vc_redist.x64.exe"), "{e}");
+        // worker 自己报的错（stdout 里的 error 行）不能丢
+        let e = check_failure("{\"type\": \"error\", \"msg\": \"boom\"}\n", "", Some(1), false, false);
+        assert!(e.contains("boom") && e.contains("1") && !e.contains("VC++"), "{e}");
+        // DLL 加载失败也按运行库问题提示
+        let e = check_failure("", "ImportError: DLL load failed while importing _C", Some(1), true, false);
+        assert!(e.contains("VC++") && e.contains("_C"), "{e}");
+        // 非 Windows 上不提 VC++
+        let e = check_failure("", "Segmentation fault", Some(139), false, false);
+        assert!(e.contains("Segmentation fault") && e.contains("139") && !e.contains("VC++"), "{e}");
     }
 
     /// 真实安装（下载几 GB），手动运行：
