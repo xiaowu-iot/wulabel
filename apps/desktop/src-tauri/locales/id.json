@@ -471,5 +471,10 @@
   "文件被占用：可能还有训练环境的 python.exe 在运行。请关掉 Wulabel（还不行就重启电脑）后再重新安装。": "File sedang dipakai: mungkin python.exe dari lingkungan pelatihan masih berjalan. Tutup Wulabel (jika belum berhasil, mulai ulang komputer) lalu pasang ulang.",
   "正在安装训练环境，装好后再试": "Lingkungan pelatihan sedang dipasang. Coba lagi setelah selesai",
   "正在训练，请先停止训练再安装训练环境": "Pelatihan sedang berjalan. Hentikan pelatihan sebelum memasang lingkungan pelatihan",
-  "正在批量预标注，请等它结束或先停止，再安装训练环境": "Pra-pelabelan massal sedang berjalan. Tunggu sampai selesai atau hentikan, lalu pasang lingkungan pelatihan"
+  "正在批量预标注，请等它结束或先停止，再安装训练环境": "Pra-pelabelan massal sedang berjalan. Tunggu sampai selesai atau hentikan, lalu pasang lingkungan pelatihan",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Runtime Visual C++ di komputer ini mungkin terlalu lama. Silakan instal ulang lingkungan pelatihan (akan menyertakan runtime yang lebih baru) lalu coba lagi",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Runtime Visual C++ di komputer ini mungkin terlalu lama. Silakan instal Visual C++ Redistributable x64 terbaru ({url}), mulai ulang komputer, lalu coba lagi",
+  "检查 {module} 时进程异常退出（退出码 {code}）": "Proses berhenti tidak normal saat memeriksa {module} (kode keluar {code})",
+  "进程退出码 {code}": "Kode keluar proses {code}",
+  "系统 VC++ 运行库版本：{v}": "Versi runtime Visual C++ sistem: {v}"
 }

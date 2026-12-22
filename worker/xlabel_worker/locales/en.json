@@ -150,5 +150,7 @@
   "先在图上框几个示例": "Draw a few examples on the image first",
   "这张显卡（{gpu}）用半精度训练容易算出异常值，已改用全精度训练": "This GPU ({gpu}) tends to produce invalid values with half-precision training. Switched to full precision.",
   "之前半精度训练出现过异常损失，这次直接用全精度训练": "Half-precision training produced invalid losses before. Using full precision this time.",
-  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Half-precision training produced invalid losses for {n} batches in a row. Switched to full precision and continuing."
+  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Half-precision training produced invalid losses for {n} batches in a row. Switched to full precision and continuing.",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "The Visual C++ runtime on this computer may be too old. Please reinstall the training environment (it will include a newer runtime) and try again",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "The Visual C++ runtime on this computer may be too old. Please install the latest Visual C++ Redistributable x64 ({url}), restart the computer and try again"
 }

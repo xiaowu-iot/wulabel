@@ -150,5 +150,7 @@
   "先在图上框几个示例": "Rahmen Sie zuerst einige Beispiele im Bild ein",
   "这张显卡（{gpu}）用半精度训练容易算出异常值，已改用全精度训练": "Diese GPU ({gpu}) liefert beim Training mit halber Genauigkeit leicht ungültige Werte. Auf volle Genauigkeit umgestellt.",
   "之前半精度训练出现过异常损失，这次直接用全精度训练": "Das Training mit halber Genauigkeit hat zuvor ungültige Verluste geliefert. Diesmal wird volle Genauigkeit verwendet.",
-  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Das Training mit halber Genauigkeit hat {n} Batches in Folge ungültige Verluste geliefert. Auf volle Genauigkeit umgestellt, das Training läuft weiter."
+  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Das Training mit halber Genauigkeit hat {n} Batches in Folge ungültige Verluste geliefert. Auf volle Genauigkeit umgestellt, das Training läuft weiter.",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Die Visual-C++-Laufzeit auf diesem Computer ist möglicherweise zu alt. Bitte installieren Sie die Trainingsumgebung neu (sie bringt eine neuere Laufzeit mit) und versuchen Sie es erneut",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Die Visual-C++-Laufzeit auf diesem Computer ist möglicherweise zu alt. Bitte installieren Sie das neueste Visual C++ Redistributable x64 ({url}), starten Sie den Computer neu und versuchen Sie es erneut"
 }

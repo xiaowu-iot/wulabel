@@ -1,8 +1,18 @@
 import platform
 import sys
 
+from . import vcrt
 from .i18n import tr
 from .protocol import emit
+
+VC_REDIST = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+
+
+def runtime_hint() -> str:
+    """Windows 上 VC++ 运行库太旧（DLL 加载失败、进程崩溃）时的说明"""
+    if vcrt.bundled_dir() is None:
+        return tr("可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试")
+    return tr("可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试", url=VC_REDIST)
 
 
 def _explain(err: str, info: dict) -> str:
@@ -20,12 +30,26 @@ def _explain(err: str, info: dict) -> str:
             hint = tr("显卡和装的 PyTorch 版本不匹配，请换一个 CUDA 版本重新安装")
         first = err.strip().splitlines()[0] if err.strip() else err
         return f"{hint}（{first}）"
+    if sys.platform == "win32" and "dll load failed" in err.lower():
+        first = err.strip().splitlines()[0]
+        return f"{runtime_hint()}（{first}）"
     return err
 
 
+def checking(module: str) -> None:
+    """先报正在检查哪个组件：导入时整个进程崩溃（拿不到报错）也能知道是哪个"""
+    emit("checking", module=module)
+
+
 def run() -> None:
+    vcrt.preload()
     info = {"python": sys.version.split()[0], "platform": platform.platform()}
+    if sys.platform == "win32":
+        info["vcRuntime"] = vcrt.report()
+        # 先单独报一次：后面导入时崩溃，桌面端也能把运行库版本写进报错
+        emit("sys", vcRuntime=info["vcRuntime"])
     try:
+        checking("torch")
         import torch
         import torchvision
 
@@ -48,6 +72,7 @@ def run() -> None:
     except Exception as e:
         info["error"] = _explain(str(e), info)
     for m in ("numpy", "PIL", "onnx", "onnxruntime", "cv2"):
+        checking(m)
         try:
             __import__(m)
             info[m] = True

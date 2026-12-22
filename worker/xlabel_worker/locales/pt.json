@@ -150,5 +150,7 @@
   "先在图上框几个示例": "Desenhe alguns exemplos na imagem primeiro",
   "这张显卡（{gpu}）用半精度训练容易算出异常值，已改用全精度训练": "Esta GPU ({gpu}) tende a gerar valores inválidos no treino em meia precisão. Mudado para precisão total.",
   "之前半精度训练出现过异常损失，这次直接用全精度训练": "O treino em meia precisão gerou perdas inválidas antes. Desta vez será usada precisão total.",
-  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "O treino em meia precisão gerou perdas inválidas em {n} lotes seguidos. Mudado para precisão total, o treino continua."
+  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "O treino em meia precisão gerou perdas inválidas em {n} lotes seguidos. Mudado para precisão total, o treino continua.",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "O runtime do Visual C++ deste computador pode estar desatualizado. Reinstale o ambiente de treinamento (ele incluirá um runtime mais novo) e tente novamente",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "O runtime do Visual C++ deste computador pode estar desatualizado. Instale o Visual C++ Redistributable x64 mais recente ({url}), reinicie o computador e tente novamente"
 }

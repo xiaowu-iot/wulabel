@@ -150,5 +150,7 @@
   "先在图上框几个示例": "Hãy khoanh vài mẫu trên ảnh trước",
   "这张显卡（{gpu}）用半精度训练容易算出异常值，已改用全精度训练": "GPU này ({gpu}) dễ tạo giá trị bất thường khi huấn luyện bán chính xác, đã chuyển sang toàn chính xác",
   "之前半精度训练出现过异常损失，这次直接用全精度训练": "Lần trước huấn luyện bán chính xác bị loss bất thường, lần này dùng toàn chính xác",
-  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Huấn luyện bán chính xác bị loss bất thường {n} lô liên tiếp, đã chuyển sang toàn chính xác và tiếp tục huấn luyện"
+  "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Huấn luyện bán chính xác bị loss bất thường {n} lô liên tiếp, đã chuyển sang toàn chính xác và tiếp tục huấn luyện",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Có thể bộ thư viện Visual C++ trên máy đã quá cũ. Hãy cài lại môi trường huấn luyện (sẽ kèm bộ thư viện mới hơn) rồi thử lại",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Có thể bộ thư viện Visual C++ trên máy đã quá cũ. Hãy cài Visual C++ Redistributable x64 mới nhất ({url}), khởi động lại máy rồi thử lại"
 }

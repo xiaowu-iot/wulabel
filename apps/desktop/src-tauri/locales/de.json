@@ -471,5 +471,10 @@
   "文件被占用：可能还有训练环境的 python.exe 在运行。请关掉 Wulabel（还不行就重启电脑）后再重新安装。": "Datei in Verwendung: Möglicherweise läuft noch eine python.exe der Trainingsumgebung. Schließen Sie Wulabel (hilft das nicht, starten Sie den Computer neu) und installieren Sie erneut.",
   "正在安装训练环境，装好后再试": "Die Trainingsumgebung wird gerade installiert. Versuchen Sie es danach erneut",
   "正在训练，请先停止训练再安装训练环境": "Ein Training läuft. Stoppen Sie das Training, bevor Sie die Trainingsumgebung installieren",
-  "正在批量预标注，请等它结束或先停止，再安装训练环境": "Eine Stapel-Vorbeschriftung läuft. Warten Sie, bis sie fertig ist, oder stoppen Sie sie, und installieren Sie dann die Trainingsumgebung"
+  "正在批量预标注，请等它结束或先停止，再安装训练环境": "Eine Stapel-Vorbeschriftung läuft. Warten Sie, bis sie fertig ist, oder stoppen Sie sie, und installieren Sie dann die Trainingsumgebung",
+  "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Die Visual-C++-Laufzeit auf diesem Computer ist möglicherweise zu alt. Bitte installieren Sie die Trainingsumgebung neu (sie bringt eine neuere Laufzeit mit) und versuchen Sie es erneut",
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Die Visual-C++-Laufzeit auf diesem Computer ist möglicherweise zu alt. Bitte installieren Sie das neueste Visual C++ Redistributable x64 ({url}), starten Sie den Computer neu und versuchen Sie es erneut",
+  "检查 {module} 时进程异常退出（退出码 {code}）": "Der Prozess ist beim Prüfen von {module} abgestürzt (Exitcode {code})",
+  "进程退出码 {code}": "Exitcode des Prozesses {code}",
+  "系统 VC++ 运行库版本：{v}": "Version der Visual-C++-Laufzeit im System: {v}"
 }

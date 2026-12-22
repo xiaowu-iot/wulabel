@@ -35,6 +35,7 @@
       }
     },
     "resources": {
+      "../../../worker/sitecustomize.py": "worker/sitecustomize.py",
       "../../../worker/xlabel_worker/*.py": "worker/xlabel_worker/",
       "../../../worker/xlabel_worker/yolox/*.py": "worker/xlabel_worker/yolox/",
       "../../../worker/xlabel_worker/locales/*.json": "worker/xlabel_worker/locales/",
