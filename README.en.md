@@ -8,7 +8,7 @@ Import data → annotate → train → evaluate → pre-label with your model �
 
 English · [简体中文](README.md)
 
-[Website](https://wulabel.xiaowuiot.com/en/) · [Download](#download) · [User guide](https://wulabel.xiaowuiot.com/en/guide.html) ([Markdown](docs/i18n/en/使用教程-详细版.md)) · [Releases](https://github.com/xiaowu-iot/wulabel/releases)
+[Website](https://wulabel.xiaowuiot.com/en/) · [Download](#download) · [User guide](https://wulabel.xiaowuiot.com/en/guide.html) ([Markdown](docs/i18n/en/使用教程-详细版.md)) · [FAQ](docs/FAQ.en.md) · [Releases](https://github.com/xiaowu-iot/wulabel/releases)
 
 [![Latest release](https://img.shields.io/badge/release-v0.6.20-brightgreen)](https://github.com/xiaowu-iot/wulabel/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -28,6 +28,60 @@ English · [简体中文](README.md)
 - **Deploy to the field**: ONNX, OpenVINO, TensorRT, RKNN, and a ready-to-run inference service package
 - **Commercial-friendly**: Apache-2.0; built-in models only use BSD / Apache licensed code and weights (torchvision, YOLOX)
 - **Multilingual UI** (from v0.5.0): follows your system language — English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português, Русский, Deutsch, Français, Tiếng Việt, Bahasa Indonesia
+
+## Screenshots
+
+Follow the menu on the left from top to bottom, from importing images to deploying a model. These are screenshots of the real app with a litter detection project (some are cropped). They show the Chinese interface; English and 10 other languages are built in.
+
+<p align="center"><img src="docs/images/readme/annotate.jpg" alt="Annotate" width="100%"></p>
+<p align="center"><b>Annotate</b><br>Drag a box and switch classes with the number keys. AI assist, class counts and the objects in the image are on the right</p>
+
+<p align="center"><img src="docs/images/readme/home.jpg" alt="Projects" width="100%"></p>
+<p align="center"><b>Projects</b><br>A six-step guide shows how far you have got. A project is just a folder: copy it to another computer and open it there</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/data.jpg" alt="Data" width="100%"><br>
+      <b>Data</b><br>Import images, videos or existing datasets and see how much is labeled
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/segment.jpg" alt="Instance segmentation" width="100%"><br>
+      <b>Instance segmentation</b><br>Trace object outlines, or let SAM create them with one click
+    </td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/images/readme/train.jpg" alt="Train" width="100%"></p>
+<p align="center"><b>Train</b><br>Pick a model, click start and follow the loss and mAP curves. An NVIDIA GPU is used automatically</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/evaluate.jpg" alt="Evaluate" width="100%"><br>
+      <b>Evaluate</b><br>A verdict, metrics and a suggested threshold; drag the slider to see the effect of other thresholds
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/errors.jpg" alt="Confusion matrix and errors" width="100%"><br>
+      <b>Confusion matrix and errors</b><br>See which classes are mixed up and which images have misses or false alarms, then click one to fix its labels
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/check.jpg" alt="Health check" width="100%"><br>
+      <b>Health check</b><br>Finds likely missed labels, wrong classes and duplicate images, with suggestions
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/deploy.jpg" alt="Batch recognition" width="100%"><br>
+      <b>Batch recognition</b><br>Process a whole folder, export a table and a web report, and send unrecognized images back to the project for labeling
+    </td>
+  </tr>
+</table>
+
+<sub>Sample images are from the [TACO dataset](http://tacodataset.org), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); some class names and annotations were adapted.</sub>
 
 ## Download
 
@@ -95,7 +149,7 @@ Missing entries fall back to English, then Chinese. Run `python apps/desktop/scr
 
 If wulabel helps you, please give it a ⭐ Star or share it with others working on vision labeling and model training. That means a lot.
 
-Questions and ideas are always welcome in Issues.
+Ran into an error? Check the [FAQ and troubleshooting](docs/FAQ.en.md) page first; it lists problems other users reported and how to fix them. Questions and ideas are always welcome in Issues.
 
 If you'd like to, you can also buy the author a coffee. Every bit goes into keeping the project maintained. Thank you!
 

@@ -6,7 +6,7 @@
 
 导入数据 → 标注 → 训练 → 评估 → 用模型预标注 → 导出部署，一个软件走完
 
-[English](README.en.md) · [官网](https://wulabel.xiaowuiot.com) · [下载](#下载) · [使用教程](https://wulabel.xiaowuiot.com/guide.html) · [版本历史](#版本历史) · [交流群](https://wulabel.xiaowuiot.com/#contact)
+[English](README.en.md) · [官网](https://wulabel.xiaowuiot.com) · [下载](#下载) · [使用教程](https://wulabel.xiaowuiot.com/guide.html) · [常见问题](docs/常见问题.md) · [版本历史](#版本历史) · [交流群](https://wulabel.xiaowuiot.com/#contact)
 
 [![最新版本](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC-v0.6.20-brightgreen)](https://github.com/xiaowu-iot/wulabel/releases)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-Apache--2.0-blue)](LICENSE)
@@ -26,6 +26,60 @@
 - **部署到现场**：ONNX、OpenVINO、TensorRT、RKNN，一键生成推理服务包
 - **放心商用**：Apache-2.0 开源，内置模型只用 BSD / Apache 许可的代码和权重（torchvision、YOLOX）
 - **多语言界面**：简体中文、繁體中文、English、日本語、한국어、Español、Português、Русский、Deutsch、Français、Tiếng Việt、Bahasa Indonesia，默认跟随系统语言（v0.5.0 起）；浅色、深色主题跟随系统（v0.5.1 起）
+
+## 界面预览
+
+从导入图片到部署模型，按左侧菜单从上往下走一遍就行。下面是软件的真实界面，用一个道路垃圾识别项目演示（部分图做了裁剪）。
+
+<p align="center"><img src="docs/images/readme/annotate.jpg" alt="标注" width="100%"></p>
+<p align="center"><b>标注</b><br>在图上拖出方框，按数字键切换类别；右侧是 AI 辅助、类别数量和这张图上的对象</p>
+
+<p align="center"><img src="docs/images/readme/home.jpg" alt="项目首页" width="100%"></p>
+<p align="center"><b>项目首页</b><br>新手引导分六步，做到哪一步一眼看到；一个项目就是一个文件夹，拷走就能在另一台电脑上打开</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/data.jpg" alt="数据" width="100%"><br>
+      <b>数据</b><br>导入图片、视频或现成数据集，标了多少、还差多少一眼看到
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/segment.jpg" alt="实例分割" width="100%"><br>
+      <b>实例分割</b><br>沿着目标边缘标出轮廓，也可以用 SAM 点一下自动生成
+    </td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/images/readme/train.jpg" alt="训练" width="100%"></p>
+<p align="center"><b>训练</b><br>选好模型点开始，看损失和 mAP 曲线；有 NVIDIA 显卡会自动用上</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/evaluate.jpg" alt="评估" width="100%"><br>
+      <b>评估</b><br>给出结论、各项指标和推荐阈值，拖动滑块看不同阈值的效果
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/errors.jpg" alt="混淆矩阵和错例" width="100%"><br>
+      <b>混淆矩阵和错例</b><br>哪些类别容易认混、哪些图漏检误报，点图片就能去改标注
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/check.jpg" alt="数据体检" width="100%"><br>
+      <b>数据体检</b><br>找出疑似漏标、标错类别、重复图片，并给出处理建议
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/readme/deploy.jpg" alt="批量识别" width="100%"><br>
+      <b>批量识别</b><br>识别整个文件夹，导出表格和网页报告，没认出来的图可以加回项目继续标
+    </td>
+  </tr>
+</table>
+
+<sub>示例图片来自 [TACO 数据集](http://tacodataset.org)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) 许可使用，部分类别名和标注做了整理。</sub>
 
 ## 下载
 
@@ -104,6 +158,7 @@
 |---|---|
 | [使用教程](docs/使用教程.md) | 从安装到部署的快速上手（[在线版](https://wulabel.xiaowuiot.com/guide.html)） |
 | [使用教程（详细版）](docs/使用教程-详细版.md) | 每个页面、每个按钮的详细说明 |
+| [常见问题和解决办法](docs/常见问题.md) | 用户反馈过的问题，按报错关键词就能搜到（[在线版](https://wulabel.xiaowuiot.com/faq.html)） |
 | [打包发布](docs/打包发布.md) | 打安装包、自动打包、发布新版本的步骤 |
 | [反馈服务](server/feedback/) | 软件内「反馈」、检查更新、使用统计的服务端，可以自己部署 |
 | [协作中转](relay/README.md) | 在线协作用的中转服务，可以自己部署 |
