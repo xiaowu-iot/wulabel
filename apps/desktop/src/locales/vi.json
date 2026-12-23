@@ -1657,13 +1657,13 @@
   "识别了 {n} 张图片、{v} 个视频（看了 {fr} 帧）": "Đã nhận diện {n} ảnh và {v} video (xem {fr} khung hình)",
   "，其中 {f} 个读不了或出错（表格里标为「识别出错」）": ", trong đó {f} tệp không đọc được hoặc bị lỗi (ghi là \"Lỗi nhận diện\" trong bảng)",
   "{name} {n} 个": "{name} {n}",
-  "视频的截图在结果文件夹里，按视频所在的子文件夹放，每个识别出的类别一张（分数最高的那一帧）。": "Ảnh chụp từ video nằm trong thư mục kết quả, theo đúng thư mục con chứa video, mỗi lớp tìm thấy một ảnh (khung hình có điểm cao nhất).",
+  "视频的截图在结果文件夹里，按视频所在的子文件夹放，每个识别出的类别一张（分数接近时选更清晰的那一帧）。": "Ảnh chụp từ video nằm trong thư mục kết quả, theo đúng thư mục con chứa video, mỗi lớp tìm thấy một ảnh (khung hình rõ nét hơn khi điểm gần bằng nhau).",
   "部署页的「批量识别」支持视频：每个视频看一遍，表格里一个视频一行，识别出的每个类别存一张截图，按视频所在的子文件夹（比如单号）放好；可以设每隔几秒看一帧、至少几帧检出才算有。": "\"Nhận diện hàng loạt\" ở trang Triển khai giờ hỗ trợ video: mỗi video xem một lần, chiếm một dòng trong bảng, mỗi lớp tìm thấy lưu một ảnh chụp, đặt theo thư mục con chứa video (ví dụ mã đơn hàng); có thể đặt bao nhiêu giây xem một khung hình và cần ít nhất bao nhiêu khung hình khớp mới tính.",
   "推理服务包的本地视频设成不循环（loop: false）时，播完就停，不再从头重播。": "Trong gói dịch vụ suy luận, video cục bộ đặt không lặp (loop: false) giờ phát xong thì dừng, không phát lại từ đầu.",
   "视频截图放回视频所在的文件夹（子文件夹「识别截图」）": "Lưu ảnh chụp video cạnh từng video (thư mục con \"Ảnh chụp nhận diện\")",
   "可以放在要识别的文件夹里面，下次识别时会自动跳过结果。": "Có thể đặt trong thư mục cần nhận diện; lần sau sẽ tự bỏ qua kết quả.",
   "视频复制的是对应类别的截图（文件名前面加单号），不复制视频本身。": "Với video, sẽ sao chép ảnh chụp của từng lớp (tên tệp có mã đơn hàng phía trước), không sao chép video.",
-  "视频的截图放在每个视频所在文件夹的「识别截图」里，每个识别出的类别一张（分数最高的那一帧），框上写着类别和分数。": "Ảnh chụp video nằm trong thư mục \"Ảnh chụp nhận diện\" cạnh từng video, mỗi lớp tìm thấy một ảnh (khung hình có điểm cao nhất), trên khung có ghi lớp và điểm.",
+  "视频的截图放在每个视频所在文件夹的「识别截图」里，每个识别出的类别一张（分数接近时选更清晰的那一帧），框上写着类别和分数。": "Ảnh chụp video nằm trong thư mục \"Ảnh chụp nhận diện\" cạnh từng video, mỗi lớp tìm thấy một ảnh (khung hình rõ nét hơn khi điểm gần bằng nhau), trên khung có ghi lớp và điểm.",
   "批量识别视频的截图像标注页一样画框，框旁边写着类别和分数。": "Ảnh chụp video khi nhận diện hàng loạt giờ vẽ khung giống trang gán nhãn, bên cạnh khung ghi lớp và điểm.",
   "批量识别新增选项：视频截图放回视频所在的文件夹（子文件夹「识别截图」），不用再手动拷回去。": "Tùy chọn mới của nhận diện hàng loạt: lưu ảnh chụp video cạnh từng video (thư mục con \"Ảnh chụp nhận diện\"), không phải sao chép lại bằng tay.",
   "批量识别的结果文件夹可以放在要识别的文件夹里面，下次识别时自动跳过。": "Thư mục kết quả của nhận diện hàng loạt giờ có thể nằm trong thư mục cần nhận diện; lần sau sẽ tự bỏ qua.",
@@ -1977,5 +1977,6 @@
   "修复 GTX 1660 等 GTX 16 系显卡训练 YOLOX 等内置模型时第一轮就出错：这类显卡自动改用全精度训练；其他显卡半精度训练连续出现异常时，也会自动改用全精度接着训练。": "Sửa lỗi huấn luyện các mô hình tích hợp như YOLOX bị lỗi ngay epoch đầu trên GPU dòng GTX 16 như GTX 1660: các GPU này giờ tự động huấn luyện toàn chính xác. Trên GPU khác, nếu huấn luyện bán chính xác liên tục bị bất thường, cũng sẽ tự chuyển sang toàn chính xác và tiếp tục huấn luyện.",
   "修复部分 Windows 电脑装完训练环境后「检查环境」失败、报错为空：训练环境自带新版 VC++ 运行库，系统里的太旧时自动改用新版（已装好的环境在「设置」里再安装一次即可补上，不用重新下载 PyTorch）；检查出错时会说明是哪个组件出的问题和处理办法。": "Sửa lỗi trên một số máy Windows, sau khi cài môi trường huấn luyện thì \"Kiểm tra môi trường\" thất bại mà không có nội dung lỗi: môi trường huấn luyện nay kèm bộ thư viện Visual C++ mới hơn và tự dùng bản này khi bản của hệ thống quá cũ (môi trường đã cài chỉ cần cài lại một lần trong Cài đặt, không phải tải lại PyTorch); khi kiểm tra thất bại sẽ cho biết thành phần nào lỗi và cách xử lý.",
   "优化 YOLO26、YOLO11、YOLOv8 等模型的训练日志：进度条不再夹杂乱码，每轮只显示一行；训练进度和剩余时间更新更准确。": "Nhật ký huấn luyện của YOLO26, YOLO11, YOLOv8... gọn hơn: thanh tiến trình không còn ký tự lạ và chỉ chiếm một dòng mỗi epoch; tiến độ và thời gian còn lại cập nhật chính xác hơn.",
-  "更新提示上的按钮改为「忽略此版本」，点了之后不再提示这个版本。不想收到任何更新提示，可以在「设置」里关掉「启动时自动检查更新」。": "Nút trên thông báo cập nhật nay là \"Bỏ qua phiên bản này\": bấm vào thì phiên bản đó sẽ không được nhắc lại. Nếu không muốn nhận thông báo cập nhật nào, hãy tắt \"Tự động kiểm tra cập nhật khi khởi động\" trong Cài đặt."
+  "更新提示上的按钮改为「忽略此版本」，点了之后不再提示这个版本。不想收到任何更新提示，可以在「设置」里关掉「启动时自动检查更新」。": "Nút trên thông báo cập nhật nay là \"Bỏ qua phiên bản này\": bấm vào thì phiên bản đó sẽ không được nhắc lại. Nếu không muốn nhận thông báo cập nhật nào, hãy tắt \"Tự động kiểm tra cập nhật khi khởi động\" trong Cài đặt.",
+  "批量识别视频时，保存的截图更清楚：同一类目标有几帧分数接近时，自动选目标更清晰的那一帧，减少拖影模糊的截图。如果截图还是模糊，可以把取帧间隔调小（比如 0.2 秒），可选的画面会更多。": "Ảnh chụp rõ hơn khi nhận dạng video hàng loạt: khi nhiều khung hình của cùng một lớp có điểm gần nhau, phần mềm tự chọn khung hình có đối tượng rõ nét hơn, giảm ảnh bị nhòe do chuyển động. Nếu ảnh vẫn mờ, hãy giảm khoảng cách lấy khung hình (ví dụ 0,2 giây) để có nhiều khung hình hơn để chọn."
 }
