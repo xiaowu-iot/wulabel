@@ -71,7 +71,7 @@ export default function App() {
   const { notification, modal } = AntApp.useApp();
   const [upd, setUpd] = useState<UpdateInfo | null>(null);
 
-  // 启动时检查更新（设置里可关）。有新版本一天最多提醒一次，用户点了「不再提醒」的版本不再提。
+  // 启动时检查更新（设置里可关）。有新版本一天最多提醒一次，用户点了「忽略此版本」的不再提。
   useEffect(() => {
     if (prefs.get("updateCheck", "1") !== "1") return;
     const timer = setTimeout(() => {
@@ -113,7 +113,7 @@ export default function App() {
                       notification.destroy(key);
                     }}
                   >
-                    {t("这个版本不再提醒")}
+                    {t("忽略此版本")}
                   </Button>
                 </Space>
               </div>
