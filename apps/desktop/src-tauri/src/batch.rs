@@ -1,7 +1,7 @@
 //! 批量识别一个文件夹：用训练好的模型把文件夹里的图片和视频都看一遍，
 //! 结果导出成表格（Excel 能直接打开），也可以按识别出的类别把文件复制到各自的文件夹。
-//! 视频每隔几秒抽一帧来识别，只看一遍；识别出的每个类别存一张分数最高的截图，
-//! 按视频所在的子文件夹（比如按单号分的）放好。
+//! 视频每隔几秒抽一帧来识别，只看一遍；识别出的每个类别存一张截图
+//! （分数接近最高分的几帧里，选目标更清晰的），按视频所在的子文件夹（比如按单号分的）放好。
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::batch_report::{self, Record};
@@ -198,29 +199,63 @@ pub fn summarize(raw: &RawPred, task: &str, conf: f64, class_conf: &[f64]) -> Hi
 }
 
 /// 视频每一帧的结果汇总成整段视频的结果：一个类别至少 min_frames 帧检出才算有。
-/// 返回 (类别序号, 最高分, 检出帧数)，以及每个类别分数最高的是第几帧
-pub fn aggregate(frames: &[Hits], min_frames: usize) -> (Hits, HashMap<usize, usize>) {
-    let mut by: BTreeMap<usize, (f64, usize, usize)> = BTreeMap::new();
-    for (k, hits) in frames.iter().enumerate() {
-        for &(c, s, _) in hits {
-            let e = by.entry(c).or_insert((f64::MIN, 0, k));
-            e.1 += 1;
-            if s > e.0 {
-                e.0 = s;
-                e.2 = k;
-            }
-        }
+/// 返回 (类别序号, 最高分, 检出帧数)
+pub fn aggregate(frames: &[Hits], min_frames: usize) -> Hits {
+    let mut by: BTreeMap<usize, (f64, usize)> = BTreeMap::new();
+    for &(c, s, _) in frames.iter().flatten() {
+        let e = by.entry(c).or_insert((f64::MIN, 0));
+        e.0 = e.0.max(s);
+        e.1 += 1;
     }
-    let mut hits: Hits = Vec::new();
-    let mut best = HashMap::new();
-    for (c, (s, n, k)) in by {
-        if n >= min_frames.max(1) {
-            hits.push((c, s, n));
-            best.insert(c, k);
-        }
-    }
+    let mut hits: Hits = by.into_iter().filter(|(_, (_, n))| *n >= min_frames.max(1)).map(|(c, (s, n))| (c, s, n)).collect();
     hits.sort_by(|a, b| b.1.total_cmp(&a.1));
-    (hits, best)
+    hits
+}
+
+/// 截图选帧：分数比最高分低不超过这么多的，都算「分数接近」
+const SHARP_MARGIN: f64 = 0.1;
+/// 清晰度至少是分数最高那帧的这么多倍才换，差不多清楚就用分数最高的
+const SHARP_GAIN: f64 = 1.2;
+/// 一个类别最多比较多少帧的清晰度（长视频里分数接近的可能有几千帧）
+const SHARP_MAX: usize = 30;
+
+/// 一个类别可以拿来当截图的帧：(第几帧, 分数)，分数从高到低，第一个就是分数最高的
+fn close_frames(frames: &[Hits], class: usize) -> Vec<(usize, f64)> {
+    let mut ks: Vec<(usize, f64)> =
+        frames.iter().enumerate().flat_map(|(k, hits)| hits.iter().filter(move |h| h.0 == class).map(move |h| (k, h.1))).collect();
+    ks.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let line = ks.first().map_or(0.0, |x| x.1 - SHARP_MARGIN);
+    ks.retain(|x| x.1 >= line);
+    ks.truncate(SHARP_MAX);
+    ks
+}
+
+/// 从分数接近的几帧里选一帧当截图：sharp 是每一帧的清晰度，明显更清楚才换，否则用分数最高的（第一个）
+fn pick_frame(close: &[(usize, f64)], sharp: &[Option<f64>]) -> Option<(usize, f64)> {
+    let first = close.first().copied()?;
+    let base = sharp.first().copied().flatten().unwrap_or(0.0);
+    let best = close.iter().zip(sharp).filter_map(|(f, s)| s.map(|s| (*f, s))).max_by(|a, b| a.1.total_cmp(&b.1));
+    Some(best.filter(|b| b.1 > base * SHARP_GAIN).map_or(first, |b| b.0))
+}
+
+/// 折线轮廓的外接框 [x, y, w, h]
+fn poly_box(pts: &[f64]) -> [f64; 4] {
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for xy in pts.chunks(2).filter(|xy| xy.len() == 2) {
+        x0 = x0.min(xy[0]);
+        x1 = x1.max(xy[0]);
+        y0 = y0.min(xy[1]);
+        y1 = y1.max(xy[1]);
+    }
+    [x0, y0, x1 - x0, y1 - y0]
+}
+
+/// 这一帧里某个类别分数最高的目标在哪（[x, y, w, h]）；分类模型没有位置，返回 None（看整张图）
+fn target_area(raw: &RawPred, class: usize) -> Option<[f64; 4]> {
+    let boxes = raw.boxes.iter().filter(|b| b[4] as usize == class).map(|b| (b[5], [b[0], b[1], b[2], b[3]]));
+    let polys = raw.polys.iter().filter(|p| p.0 == class && p.2.len() >= 6).map(|p| (p.1, poly_box(&p.2)));
+    let poses = raw.poses.iter().filter(|p| p.0 == class).map(|p| (p.1, p.2));
+    boxes.chain(polys).chain(poses).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
 }
 
 /// 子文件夹里的图拍平成一个文件名：a/b/c.jpg → a_b_c.jpg
@@ -278,15 +313,8 @@ fn shot_items(
             .iter()
             .filter(|p| p.1 >= conf)
             .map(|(c, s, pts)| {
-                let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-                for xy in pts.chunks(2).filter(|xy| xy.len() == 2) {
-                    x0 = x0.min(xy[0]);
-                    x1 = x1.max(xy[0]);
-                    y0 = y0.min(xy[1]);
-                    y1 = y1.max(xy[1]);
-                }
                 let mut v = item(*c, *s);
-                v["box"] = serde_json::json!([x0, y0, x1 - x0, y1 - y0]);
+                v["box"] = serde_json::json!(poly_box(pts));
                 v["poly"] = serde_json::json!(pts);
                 v
             })
@@ -508,7 +536,7 @@ pub fn run(p: &Project, rt: &Runtime, pr: &Predictor, opts: &BatchOptions, progr
     let images = rows.len();
     let mut stopped = STOP.load(Ordering::Relaxed);
 
-    // 2. 视频：抽帧到临时文件夹，一帧帧识别，汇总成一行；每个类别存一张分数最高的截图
+    // 2. 视频：抽帧到临时文件夹，一帧帧识别，汇总成一行；每个类别存一张截图
     let mut frames = 0usize;
     let mut video_count = 0usize;
     let mut unrecognized: Vec<String> = Vec::new();
@@ -565,7 +593,7 @@ pub fn run(p: &Project, rt: &Runtime, pr: &Predictor, opts: &BatchOptions, progr
             } else {
                 frames += res.len();
                 let per_frame: Vec<Hits> = res.iter().map(|r| r.as_ref().map(|x| x.0.clone()).unwrap_or_default()).collect();
-                let (hits, best) = aggregate(&per_frame, opts.video_min_frames);
+                let hits = aggregate(&per_frame, opts.video_min_frames);
                 let sd = dir_of(v);
                 let prefix = if per_dir.get(&sd).copied().unwrap_or(0) > 1 { format!("{}_", stem(v)) } else { String::new() };
                 if !hits.is_empty() {
@@ -576,8 +604,18 @@ pub fn run(p: &Project, rt: &Runtime, pr: &Predictor, opts: &BatchOptions, progr
                     }
                 }
                 let name_of = |c: usize| ctx.classes.get(c).cloned().unwrap_or_else(|| c.to_string());
-                for &(c, s, _) in &hits {
-                    let k = best[&c];
+                for &(c, _, _) in &hits {
+                    // 分数接近的几帧里选目标更清晰的，免得正好截到有拖影的那一帧
+                    let close = close_frames(&per_frame, c);
+                    let sharp: Vec<Option<f64>> = if close.len() > 1 {
+                        close
+                            .par_iter()
+                            .map(|&(k, _)| crate::quality::sharpness(&paths[k], res[k].as_ref().and_then(|x| target_area(&x.1, c))))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    let Some((k, s)) = pick_frame(&close, &sharp) else { continue };
                     let dst = sd.join(format!("{prefix}{}_{}_{s:.2}.jpg", safe_dir(&name_of(c)), mmss(k as f64 * every)));
                     let items = shot_items(res[k].as_ref(), task, detect, opts.conf, &name_of, &colors);
                     let _ = fs::remove_file(&dst);
@@ -717,14 +755,36 @@ mod tests {
     #[test]
     fn aggregates_video_frames() {
         let frames: Vec<Hits> = vec![vec![(0, 0.6, 1)], vec![], vec![(0, 0.9, 1), (1, 0.7, 1)], vec![(0, 0.8, 1)]];
-        let (hits, best) = aggregate(&frames, 1);
-        assert_eq!(hits, vec![(0, 0.9, 3), (1, 0.7, 1)]);
-        assert_eq!(best[&0], 2);
-        assert_eq!(best[&1], 2);
+        assert_eq!(aggregate(&frames, 1), vec![(0, 0.9, 3), (1, 0.7, 1)]);
         // 至少 2 帧才算：类别 1 只出现 1 帧，不算
-        let (hits, best) = aggregate(&frames, 2);
-        assert_eq!(hits, vec![(0, 0.9, 3)]);
-        assert!(!best.contains_key(&1));
+        assert_eq!(aggregate(&frames, 2), vec![(0, 0.9, 3)]);
+    }
+
+    #[test]
+    fn picks_sharper_frame_when_scores_are_close() {
+        let frames: Vec<Hits> = vec![vec![(0, 0.85, 1)], vec![], vec![(0, 0.9, 1), (1, 0.7, 1)], vec![(0, 0.6, 1)], vec![(0, 0.9, 1)]];
+        // 分数从高到低，一样高的先出现的在前；0.6 差太多，不参与
+        let close = close_frames(&frames, 0);
+        assert_eq!(close, vec![(2, 0.9), (4, 0.9), (0, 0.85)]);
+        assert_eq!(close_frames(&frames, 1), vec![(2, 0.7)]);
+        assert_eq!(close_frames(&vec![vec![(0, 0.9, 1)]; 100], 0).len(), SHARP_MAX);
+        // 明显更清楚的才换；差不多清楚、算不出清晰度时用分数最高的
+        assert_eq!(pick_frame(&close, &[Some(50.0), Some(90.0), Some(200.0)]), Some((0, 0.85)));
+        assert_eq!(pick_frame(&close, &[Some(100.0), Some(110.0), Some(105.0)]), Some((2, 0.9)));
+        assert_eq!(pick_frame(&close, &[None, None, None]), Some((2, 0.9)));
+        assert_eq!(pick_frame(&close[..1], &[]), Some((2, 0.9)));
+        assert_eq!(pick_frame(&[], &[]), None);
+    }
+
+    #[test]
+    fn target_area_is_the_best_object_of_the_class() {
+        let d = raw(Vec::new(), vec![[1.0, 2.0, 3.0, 4.0, 0.0, 0.6], [5.0, 6.0, 7.0, 8.0, 0.0, 0.9], [9.0, 9.0, 9.0, 9.0, 1.0, 0.95]]);
+        assert_eq!(target_area(&d, 0), Some([5.0, 6.0, 7.0, 8.0]));
+        assert_eq!(target_area(&d, 2), None);
+        let s = RawPred { polys: vec![(0, 0.8, vec![10.0, 20.0, 40.0, 20.0, 40.0, 60.0])], ..Default::default() };
+        assert_eq!(target_area(&s, 0), Some([10.0, 20.0, 30.0, 40.0]));
+        // 分类模型没有位置
+        assert_eq!(target_area(&raw(vec![(0, 0.9)], Vec::new()), 0), None);
     }
 
     #[test]
