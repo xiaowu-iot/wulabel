@@ -25,7 +25,7 @@ import urllib.request
 from pathlib import Path
 
 from .i18n import tr
-from .protocol import emit, log
+from .protocol import capture_prints, emit, log, strip_ansi
 
 # 下载官方权重：按发布版本依次找（新模型在新版本里）
 ASSET_TAGS = ["v8.4.0", "v8.3.0", "v8.2.0", "v8.1.0", "v8.0.0"]
@@ -87,10 +87,7 @@ def _forward_logs() -> None:
                 msg = self.format(record).strip()
             except Exception:
                 return
-            # 去掉终端颜色
-            import re
-
-            msg = re.sub(r"\x1b\[[0-9;]*m", "", msg)
+            msg = strip_ansi(msg)
             if msg:
                 log(msg)
 
@@ -347,6 +344,12 @@ def _export(best: Path, out: Path, cfg: dict, task: str, size: int) -> dict:
 
 
 def run(cfg: dict) -> None:
+    # Ultralytics 的进度条直接写标准输出，转成日志，免得和训练进度等事件挤在同一行
+    with capture_prints():
+        _run(cfg)
+
+
+def _run(cfg: dict) -> None:
     # Ultralytics 不要自己 pip 装东西、不要上报使用统计；设置文件放训练环境目录
     os.environ.setdefault("YOLO_AUTOINSTALL", "False")
     os.environ.setdefault("YOLO_CONFIG_DIR", str(_weights_dir() / "config"))

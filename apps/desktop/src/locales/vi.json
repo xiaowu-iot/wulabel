@@ -1026,7 +1026,7 @@
   "还没训练": "Chưa huấn luyện",
   "还没选要打码的内容": "Chưa chọn nội dung cần làm mờ",
   "这个模型固定用 {size}×{size} 输入": "Mô hình này luôn dùng đầu vào {size}×{size}",
-  "这个版本不再提醒": "Không nhắc lại phiên bản này",
+  "忽略此版本": "Bỏ qua phiên bản này",
   "这个类别下的 {n} 个标注会一起删除，无法恢复。": "{n} nhãn thuộc lớp này cũng sẽ bị xóa theo, không thể khôi phục.",
   "这个类别具体指什么、什么情况算 / 不算（可不填）": "Lớp này cụ thể là gì, trường hợp nào tính / không tính (không bắt buộc)",
   "这个类别还没有标注。": "Lớp này chưa có nhãn.",
@@ -1975,5 +1975,7 @@
   "训练时内存不够（包括用 CPU 训练）会自动把批大小减半再训；批大小选自动时按实际用的减半；中断后继续训练时内存不够，调小批大小接着上次的进度训，不用从头再来。": "Khi huấn luyện thiếu bộ nhớ (kể cả huấn luyện bằng CPU), kích thước batch tự động giảm một nửa rồi huấn luyện lại; khi chọn batch tự động thì giảm một nửa giá trị thực tế đang dùng; khi tiếp tục huấn luyện sau khi bị gián đoạn mà thiếu bộ nhớ, sẽ giảm batch và tiếp tục từ lần trước, không phải làm lại từ đầu.",
   "修复重新安装训练环境时报「拒绝访问」：安装前会自动停掉占用训练环境的推理、实时验证等进程；正在训练或批量预标注时会提示先停止。仍然遇到时按提示关掉软件（或重启电脑）后再装。": "Sửa lỗi \"Truy cập bị từ chối\" khi cài lại môi trường huấn luyện: trước khi cài sẽ tự động dừng các tiến trình đang dùng môi trường (suy luận, kiểm tra trực tiếp...), khi đang huấn luyện hoặc gán nhãn trước hàng loạt sẽ nhắc dừng trước. Nếu vẫn gặp, hãy làm theo hướng dẫn: đóng phần mềm (hoặc khởi động lại máy) rồi cài lại.",
   "修复 GTX 1660 等 GTX 16 系显卡训练 YOLOX 等内置模型时第一轮就出错：这类显卡自动改用全精度训练；其他显卡半精度训练连续出现异常时，也会自动改用全精度接着训练。": "Sửa lỗi huấn luyện các mô hình tích hợp như YOLOX bị lỗi ngay epoch đầu trên GPU dòng GTX 16 như GTX 1660: các GPU này giờ tự động huấn luyện toàn chính xác. Trên GPU khác, nếu huấn luyện bán chính xác liên tục bị bất thường, cũng sẽ tự chuyển sang toàn chính xác và tiếp tục huấn luyện.",
-  "修复部分 Windows 电脑装完训练环境后「检查环境」失败、报错为空：训练环境自带新版 VC++ 运行库，系统里的太旧时自动改用新版（已装好的环境在「设置」里再安装一次即可补上，不用重新下载 PyTorch）；检查出错时会说明是哪个组件出的问题和处理办法。": "Sửa lỗi trên một số máy Windows, sau khi cài môi trường huấn luyện thì \"Kiểm tra môi trường\" thất bại mà không có nội dung lỗi: môi trường huấn luyện nay kèm bộ thư viện Visual C++ mới hơn và tự dùng bản này khi bản của hệ thống quá cũ (môi trường đã cài chỉ cần cài lại một lần trong Cài đặt, không phải tải lại PyTorch); khi kiểm tra thất bại sẽ cho biết thành phần nào lỗi và cách xử lý."
+  "修复部分 Windows 电脑装完训练环境后「检查环境」失败、报错为空：训练环境自带新版 VC++ 运行库，系统里的太旧时自动改用新版（已装好的环境在「设置」里再安装一次即可补上，不用重新下载 PyTorch）；检查出错时会说明是哪个组件出的问题和处理办法。": "Sửa lỗi trên một số máy Windows, sau khi cài môi trường huấn luyện thì \"Kiểm tra môi trường\" thất bại mà không có nội dung lỗi: môi trường huấn luyện nay kèm bộ thư viện Visual C++ mới hơn và tự dùng bản này khi bản của hệ thống quá cũ (môi trường đã cài chỉ cần cài lại một lần trong Cài đặt, không phải tải lại PyTorch); khi kiểm tra thất bại sẽ cho biết thành phần nào lỗi và cách xử lý.",
+  "优化 YOLO26、YOLO11、YOLOv8 等模型的训练日志：进度条不再夹杂乱码，每轮只显示一行；训练进度和剩余时间更新更准确。": "Nhật ký huấn luyện của YOLO26, YOLO11, YOLOv8... gọn hơn: thanh tiến trình không còn ký tự lạ và chỉ chiếm một dòng mỗi epoch; tiến độ và thời gian còn lại cập nhật chính xác hơn.",
+  "更新提示上的按钮改为「忽略此版本」，点了之后不再提示这个版本。不想收到任何更新提示，可以在「设置」里关掉「启动时自动检查更新」。": "Nút trên thông báo cập nhật nay là \"Bỏ qua phiên bản này\": bấm vào thì phiên bản đó sẽ không được nhắc lại. Nếu không muốn nhận thông báo cập nhật nào, hãy tắt \"Tự động kiểm tra cập nhật khi khởi động\" trong Cài đặt."
 }

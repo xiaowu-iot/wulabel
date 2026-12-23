@@ -4,9 +4,11 @@
 运行：python -m unittest discover -s worker/tests
 """
 
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import numpy as np
@@ -55,7 +57,14 @@ class UltralyticsTrainTest(unittest.TestCase):
                 "extra": "mosaic=0\namp=False",
             }
             out = tmp / "run"
-            train.run({**base, "out": str(out)})
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                train.run({**base, "out": str(out)})
+            # 标准输出每一行都是完整的事件，日志里没有终端控制字符（进度条以前和事件挤在一行）
+            events = [json.loads(ln) for ln in buf.getvalue().splitlines()]
+            self.assertTrue([e for e in events if e["type"] == "progress"])
+            logs = "\n".join(e["msg"] for e in events if e["type"] == "log")
+            self.assertNotRegex(logs, r"[\x1b\r]")
             self.assertTrue((out / "native" / "weights" / "best.pt").exists())
             self.assertTrue((out / "model.onnx").exists())
             meta = json.loads((out / "model.json").read_text(encoding="utf-8"))

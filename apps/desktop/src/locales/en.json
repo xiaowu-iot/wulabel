@@ -1026,7 +1026,7 @@
   "还没训练": "Not trained yet",
   "还没选要打码的内容": "Nothing selected to anonymize yet",
   "这个模型固定用 {size}×{size} 输入": "This model always uses {size}×{size} input",
-  "这个版本不再提醒": "Don't remind me about this version",
+  "忽略此版本": "Ignore this version",
   "这个类别下的 {n} 个标注会一起删除，无法恢复。": "The {n} annotations in this class will be deleted too. This can't be undone.",
   "这个类别具体指什么、什么情况算 / 不算（可不填）": "What exactly this class means, and what does / doesn't count (optional)",
   "这个类别还没有标注。": "This class has no annotations yet.",
@@ -1975,5 +1975,7 @@
   "训练时内存不够（包括用 CPU 训练）会自动把批大小减半再训；批大小选自动时按实际用的减半；中断后继续训练时内存不够，调小批大小接着上次的进度训，不用从头再来。": "When training runs out of memory (including CPU training), the batch size is halved automatically and training retries; with automatic batch size, the batch size actually used is halved; when resumed training runs out of memory, it continues from the last checkpoint with a smaller batch size instead of starting over.",
   "修复重新安装训练环境时报「拒绝访问」：安装前会自动停掉占用训练环境的推理、实时验证等进程；正在训练或批量预标注时会提示先停止。仍然遇到时按提示关掉软件（或重启电脑）后再装。": "Fixed \"Access is denied\" when reinstalling the training environment: processes using it (inference, live validation, etc.) are now stopped automatically before installing, and you're asked to stop training or batch pre-labeling first. If it still happens, follow the hint: close the app (or restart the computer) and install again.",
   "修复 GTX 1660 等 GTX 16 系显卡训练 YOLOX 等内置模型时第一轮就出错：这类显卡自动改用全精度训练；其他显卡半精度训练连续出现异常时，也会自动改用全精度接着训练。": "Fixed training of built-in models such as YOLOX failing in the first epoch on GTX 16-series GPUs like the GTX 1660: these GPUs now train in full precision automatically. On other GPUs, if half-precision training keeps producing invalid values, it switches to full precision and continues.",
-  "修复部分 Windows 电脑装完训练环境后「检查环境」失败、报错为空：训练环境自带新版 VC++ 运行库，系统里的太旧时自动改用新版（已装好的环境在「设置」里再安装一次即可补上，不用重新下载 PyTorch）；检查出错时会说明是哪个组件出的问题和处理办法。": "Fixed the training environment check failing with an empty error after installation on some Windows PCs: the training environment now ships a newer Visual C++ runtime and uses it automatically when the system one is too old (for an existing environment, just install it again in Settings — PyTorch is not downloaded again); when the check fails, it now tells you which component failed and what to do."
+  "修复部分 Windows 电脑装完训练环境后「检查环境」失败、报错为空：训练环境自带新版 VC++ 运行库，系统里的太旧时自动改用新版（已装好的环境在「设置」里再安装一次即可补上，不用重新下载 PyTorch）；检查出错时会说明是哪个组件出的问题和处理办法。": "Fixed the training environment check failing with an empty error after installation on some Windows PCs: the training environment now ships a newer Visual C++ runtime and uses it automatically when the system one is too old (for an existing environment, just install it again in Settings — PyTorch is not downloaded again); when the check fails, it now tells you which component failed and what to do.",
+  "优化 YOLO26、YOLO11、YOLOv8 等模型的训练日志：进度条不再夹杂乱码，每轮只显示一行；训练进度和剩余时间更新更准确。": "Cleaner training log for YOLO26, YOLO11, YOLOv8 and similar models: the progress bar no longer leaves garbled characters and takes one line per epoch; progress and time remaining update more accurately.",
+  "更新提示上的按钮改为「忽略此版本」，点了之后不再提示这个版本。不想收到任何更新提示，可以在「设置」里关掉「启动时自动检查更新」。": "The button on the update notice is now \"Ignore this version\": once clicked, you won't be notified about that version again. To stop all update notices, turn off \"Check for updates at startup\" in Settings."
 }
