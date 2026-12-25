@@ -152,5 +152,10 @@
   "之前半精度训练出现过异常损失，这次直接用全精度训练": "Das Training mit halber Genauigkeit hat zuvor ungültige Verluste geliefert. Diesmal wird volle Genauigkeit verwendet.",
   "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Das Training mit halber Genauigkeit hat {n} Batches in Folge ungültige Verluste geliefert. Auf volle Genauigkeit umgestellt, das Training läuft weiter.",
   "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Die Visual-C++-Laufzeit auf diesem Computer ist möglicherweise zu alt. Bitte installieren Sie die Trainingsumgebung neu (sie bringt eine neuere Laufzeit mit) und versuchen Sie es erneut",
-  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Die Visual-C++-Laufzeit auf diesem Computer ist möglicherweise zu alt. Bitte installieren Sie das neueste Visual C++ Redistributable x64 ({url}), starten Sie den Computer neu und versuchen Sie es erneut"
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Die Visual-C++-Laufzeit auf diesem Computer ist möglicherweise zu alt. Bitte installieren Sie das neueste Visual C++ Redistributable x64 ({url}), starten Sie den Computer neu und versuchen Sie es erneut",
+  "连接 {url} 失败：{e}": "Verbindung zu {url} fehlgeschlagen: {e}",
+  "从 {url} 下载失败：{e}": "Download von {url} fehlgeschlagen: {e}",
+  "{name} 文件校验不一致": "Prüfsumme von {name} stimmt nicht",
+  "{url} 下载的文件校验不一致，已删除": "Die von {url} geladene Datei hat eine falsche Prüfsumme und wurde gelöscht",
+  "连不上下载服务器，{name} 下载失败（{err}）。请检查网络或代理后再试；也可以用浏览器打开 {url} 下载，再在模型里选「本地模型文件」": "Der Download-Server ist nicht erreichbar, {name} konnte nicht geladen werden ({err}). Netzwerk oder Proxy prüfen und erneut versuchen, oder {url} im Browser öffnen, herunterladen und beim Modell „Lokale Modelldatei“ wählen"
 }

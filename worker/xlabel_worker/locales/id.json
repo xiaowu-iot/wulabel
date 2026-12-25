@@ -152,5 +152,10 @@
   "之前半精度训练出现过异常损失，这次直接用全精度训练": "Pelatihan presisi setengah sebelumnya menghasilkan loss tidak valid. Kali ini memakai presisi penuh.",
   "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "Pelatihan presisi setengah menghasilkan loss tidak valid {n} batch berturut-turut. Beralih ke presisi penuh dan pelatihan dilanjutkan.",
   "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "Runtime Visual C++ di komputer ini mungkin terlalu lama. Silakan instal ulang lingkungan pelatihan (akan menyertakan runtime yang lebih baru) lalu coba lagi",
-  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Runtime Visual C++ di komputer ini mungkin terlalu lama. Silakan instal Visual C++ Redistributable x64 terbaru ({url}), mulai ulang komputer, lalu coba lagi"
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Runtime Visual C++ di komputer ini mungkin terlalu lama. Silakan instal Visual C++ Redistributable x64 terbaru ({url}), mulai ulang komputer, lalu coba lagi",
+  "连接 {url} 失败：{e}": "Gagal terhubung ke {url}: {e}",
+  "从 {url} 下载失败：{e}": "Gagal mengunduh dari {url}: {e}",
+  "{name} 文件校验不一致": "Checksum {name} tidak cocok",
+  "{url} 下载的文件校验不一致，已删除": "File yang diunduh dari {url} gagal cek checksum dan sudah dihapus",
+  "连不上下载服务器，{name} 下载失败（{err}）。请检查网络或代理后再试；也可以用浏览器打开 {url} 下载，再在模型里选「本地模型文件」": "Tidak bisa terhubung ke server unduhan, {name} gagal diunduh ({err}). Periksa jaringan atau proxy lalu coba lagi, atau buka {url} di browser untuk mengunduhnya, lalu pilih lewat \"File model lokal\""
 }

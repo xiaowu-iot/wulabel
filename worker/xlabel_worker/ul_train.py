@@ -20,7 +20,9 @@ import json
 import logging
 import os
 import shutil
+import hashlib
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -30,6 +32,47 @@ from .protocol import capture_prints, emit, log, strip_ansi
 # 下载官方权重：按发布版本依次找（新模型在新版本里）
 ASSET_TAGS = ["v8.4.0", "v8.3.0", "v8.2.0", "v8.1.0", "v8.0.0"]
 ASSET_URL = "https://github.com/ultralytics/assets/releases/download/{tag}/{name}"
+# GitHub 连不上时的备用来源：Ultralytics 自己传到魔搭、Hugging Face 的同一批文件。
+# 只收逐个和 GitHub 发布版比对过 SHA-256 的（YOLO26 全部、YOLO11 检测 / 分割 / 关键点；
+# 那边的 YOLOv8 是旧版文件，不用），下完再核对一遍。
+MIRROR_REPOS = {"yolo26": "Ultralytics/YOLO26", "yolo11": "Ultralytics/YOLO11"}
+MIRROR_SHA256 = {
+    "yolo26n.pt": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+    "yolo26n-seg.pt": "361fbfabab285c3237700b6bb91d7ecfa602cd945fffda8dbe1242829b71e73f",
+    "yolo26n-pose.pt": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+    "yolo26n-cls.pt": "0dd6f8dbc448870ac98a3cbb7156f923f7ce21fed3755d4019169ffffd279e81",
+    "yolo26s.pt": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
+    "yolo26s-seg.pt": "3da1d83e31caec96f9300eb4064f4f62882c133c7c264d63dfe61a7c197837a4",
+    "yolo26s-pose.pt": "a083adb42303728ae14c4bd6bd56d80da46f82fb2564dbd6f31dcc92ea321646",
+    "yolo26s-cls.pt": "816790029d5df3fef358f03c8144b96339d8824ee25577aeda8be0963e5c5f09",
+    "yolo26m.pt": "401cea9ab23ad19246ff7744859816bc599f350e93c9dd30367b6f0a0745d0b7",
+    "yolo26m-seg.pt": "16b636f04e8fb6a325b3370f22dc5e5535ff473e384f4d041fd28d788f6ee9f5",
+    "yolo26m-pose.pt": "2fbf16367022256a226035695c5c389384c6706e8bb8ab8fcd0e7976f05443c4",
+    "yolo26m-cls.pt": "9f6546f33a70d910e2cd6dcca5265c4617b5670b19a1f287c39e99258bade01a",
+    "yolo26l.pt": "9fe3c544f2b19bebad7ea41e76d7ad3d88b7c2f10d11d24430c5311f6b32db26",
+    "yolo26l-seg.pt": "636024306410afa1732692322fba57d22ea2b1c2f07613fcee131a93d7dd380c",
+    "yolo26l-pose.pt": "ad33da8a29ea5772318c4c980844e47b56792d2b63815ad4e8e09c078c7d1abf",
+    "yolo26l-cls.pt": "7a3aebb7de6f5d79f0153da627a5f68bd3d7df30e648c0fdb7f9217986ee129e",
+    "yolo26x.pt": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92",
+    "yolo26x-seg.pt": "92b3de0065766a17180d6219858717dc9d03cdce8a3ca9576c97fd75aabb64f3",
+    "yolo26x-pose.pt": "08ed9e01d22a6f248b04f2f9992016aca9a32250b9ab57057d886a09d026700d",
+    "yolo26x-cls.pt": "ee88a0c71e9596cdfdbb71892725929cb4489b874d24fb581d20bffe79724386",
+    "yolo11n.pt": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    "yolo11n-seg.pt": "55ed65c56c91713d23e8402371c6c49a6fd84f257f7dce452e8d70e41dcbe152",
+    "yolo11n-pose.pt": "869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0",
+    "yolo11s.pt": "85a76fe86dd8afe384648546b56a7a78580c7cb7b404fc595f97969322d502d5",
+    "yolo11s-seg.pt": "1caa81c0195412efa411b632bcfb8c184939dddb6ae41f6a80c41b211ff257c3",
+    "yolo11s-pose.pt": "1060bda4a27012060eca246f9b2adeea22eabb045a1e58f8d229be29b7ebc2ba",
+    "yolo11m.pt": "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95",
+    "yolo11m-seg.pt": "eb9a06f63e2206c35d68d839b08c362429ebecf933ad54c1ad68b2fd001c17cf",
+    "yolo11m-pose.pt": "29b17eaf3a3117cbea906090dbedf9159f7c6a49db58ec8b99ed2dfde1cf6eb2",
+    "yolo11l.pt": "9ebd0e09d59811db4b1d61e2bc6730649608b1ac47f8dd01e2da6bca7c20023f",
+    "yolo11l-seg.pt": "cabe90049795dfc9a370b7934d6dec7f6b9e44a20e573b0ff81b7e205512c872",
+    "yolo11l-pose.pt": "61921abe1f2ed930bf28328a16b3162278cdb239a1e8280b6ac827119f13cee0",
+    "yolo11x.pt": "7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24",
+    "yolo11x-seg.pt": "4e53a5f5fd3ee2ae3361c62169c6bb3ed4ae251dd0e57606e230955aa52d919c",
+    "yolo11x-pose.pt": "013c43543b0751b8918486ba96e01ee44a59040683a07f96cc22bcc2cb7785f8",
+}
 # 不允许界面「更多参数」改掉的：路径、输出位置由 Wulabel 管
 RESERVED = {"data", "project", "name", "exist_ok", "resume", "model", "task", "mode"}
 
@@ -46,17 +89,52 @@ def _weights_dir() -> Path:
     return d
 
 
-def _url_exists(url: str) -> bool:
-    try:
-        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Wulabel"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return r.status < 400
-    except Exception:
-        return False
+def _url_exists(url: str, tries: int = 2) -> bool:
+    """文件在返回 True；服务器明确说没有（404 等）返回 False。
+    连不上（超时、连接被重置、证书错误、服务器出错）重试后把原来的错误抛出去，不能当成「没有这个文件」"""
+    err: Exception | None = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Wulabel"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.status < 400
+        except urllib.error.HTTPError as e:
+            if 400 <= e.code < 500 and e.code not in (403, 408, 429):
+                return False
+            err = e
+        except Exception as e:
+            err = e
+        log(tr("连接 {url} 失败：{e}", url=url, e=err))
+        if i + 1 < tries:
+            time.sleep(2)
+    assert err is not None
+    raise err
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for blk in iter(lambda: f.read(1 << 20), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def _mirror_urls(name: str) -> list[str]:
+    """备用下载地址：魔搭，再是 Hugging Face（设置里选了国内镜像时 HF_ENDPOINT 是镜像站）"""
+    if name not in MIRROR_SHA256:
+        return []
+    repo = MIRROR_REPOS[name[:6]]
+    hf = (os.environ.get("HF_ENDPOINT") or "https://huggingface.co").rstrip("/")
+    return [f"https://modelscope.cn/models/{repo}/resolve/master/{name}", f"{hf}/{repo}/resolve/main/{name}"]
+
+
+def _short(e: Exception) -> str:
+    return str(e) or type(e).__name__
 
 
 def resolve_model(model: str) -> str:
-    """本地文件原样用；官方模型名（yolo11s-seg.pt）下载到训练环境目录，下过的直接用；结构文件名（yolo11s.yaml）交给 Ultralytics"""
+    """本地文件原样用；官方模型名（yolo11s-seg.pt）下载到训练环境目录，下过的直接用；结构文件名（yolo11s.yaml）交给 Ultralytics。
+    先从 GitHub 下（设置里选了国内镜像时先走备用来源），连不上再换另一边。"""
     p = Path(model)
     if p.is_file():
         return str(p)
@@ -68,13 +146,58 @@ def resolve_model(model: str) -> str:
         return str(dest)
     from .download import fetch
 
-    for tag in ASSET_TAGS:
-        url = ASSET_URL.format(tag=tag, name=name)
-        if _url_exists(url):
+    errors: list[str] = []
+    missing = False  # GitHub 明确说每个发布版本里都没有这个文件
+
+    def download(url: str) -> bool:
+        try:
             fetch(url, dest, name)
+        except Exception as e:
+            errors.append(_short(e))
+            log(tr("从 {url} 下载失败：{e}", url=url, e=_short(e)))
+            return False
+        want = MIRROR_SHA256.get(name)
+        if want and _sha256(dest) != want:
+            dest.unlink(missing_ok=True)
+            errors.append(tr("{name} 文件校验不一致", name=name))
+            log(tr("{url} 下载的文件校验不一致，已删除", url=url))
+            return False
+        return True
+
+    def github() -> bool:
+        nonlocal missing
+        for tag in ASSET_TAGS:
+            url = ASSET_URL.format(tag=tag, name=name)
+            try:
+                if not _url_exists(url):
+                    continue
+            except Exception as e:
+                # 连不上 GitHub：别的版本也是同一个服务器，不用再试
+                errors.append(_short(e))
+                return False
+            return download(url)
+        missing = True
+        return False
+
+    def mirrors() -> bool:
+        return any(download(u) for u in _mirror_urls(name))
+
+    order = [mirrors, github] if os.environ.get("HF_ENDPOINT") else [github, mirrors]
+    for src in order:
+        if src():
             return str(dest)
+    if missing and not errors:
+        raise RuntimeError(
+            tr("找不到官方模型 {name}，请检查名字，或者把权重文件下载到本地后用「本地模型文件」选择", name=name)
+        )
+    manual = (_mirror_urls(name) or [ASSET_URL.format(tag=ASSET_TAGS[0], name=name)])[0]
     raise RuntimeError(
-        tr("找不到官方模型 {name}，请检查名字，或者把权重文件下载到本地后用「本地模型文件」选择", name=name)
+        tr(
+            "连不上下载服务器，{name} 下载失败（{err}）。请检查网络或代理后再试；也可以用浏览器打开 {url} 下载，再在模型里选「本地模型文件」",
+            name=name,
+            err=errors[-1],
+            url=manual,
+        )
     )
 
 
