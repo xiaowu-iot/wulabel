@@ -152,5 +152,10 @@
   "之前半精度训练出现过异常损失，这次直接用全精度训练": "O treino em meia precisão gerou perdas inválidas antes. Desta vez será usada precisão total.",
   "半精度训练连续 {n} 批出现异常损失，已改用全精度接着训练": "O treino em meia precisão gerou perdas inválidas em {n} lotes seguidos. Mudado para precisão total, o treino continua.",
   "可能是电脑上的 VC++ 运行库太旧，请重新安装训练环境（会带上新版运行库）后再试": "O runtime do Visual C++ deste computador pode estar desatualizado. Reinstale o ambiente de treinamento (ele incluirá um runtime mais novo) e tente novamente",
-  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "O runtime do Visual C++ deste computador pode estar desatualizado. Instale o Visual C++ Redistributable x64 mais recente ({url}), reinicie o computador e tente novamente"
+  "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "O runtime do Visual C++ deste computador pode estar desatualizado. Instale o Visual C++ Redistributable x64 mais recente ({url}), reinicie o computador e tente novamente",
+  "连接 {url} 失败：{e}": "Não foi possível conectar a {url}: {e}",
+  "从 {url} 下载失败：{e}": "Falha ao baixar de {url}: {e}",
+  "{name} 文件校验不一致": "A soma de verificação de {name} não confere",
+  "{url} 下载的文件校验不一致，已删除": "O arquivo baixado de {url} não passou na verificação e foi apagado",
+  "连不上下载服务器，{name} 下载失败（{err}）。请检查网络或代理后再试；也可以用浏览器打开 {url} 下载，再在模型里选「本地模型文件」": "Não foi possível acessar o servidor de download e {name} não foi baixado ({err}). Verifique a rede ou o proxy e tente de novo, ou abra {url} no navegador para baixar e escolha-o em \"Arquivo de modelo local\""
 }
