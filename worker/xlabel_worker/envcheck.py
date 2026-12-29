@@ -18,14 +18,20 @@ def runtime_hint() -> str:
 def _explain(err: str, info: dict) -> str:
     """把常见的显卡报错换成看得懂的说明，原文附在后面"""
     if "no kernel image" in err.lower():
-        # 新显卡（RTX 50 系列等，算力 10.x / 12.x）要 CUDA 12.8 以上的 PyTorch
+        # 新显卡（RTX 50 系列等，算力 10.x / 12.x）要 CUDA 12.8 以上的 PyTorch；
+        # 老显卡（GTX 10 系列、MX 系列等，算力 7.5 以下）CUDA 12.8 起的 PyTorch 不再支持，要用 CUDA 12.6
         try:
-            major = int(str(info.get("cap", "0")).split(".")[0])
+            parts = str(info.get("cap", "")).split(".")
+            cap = (int(parts[0]), int(parts[1]) if len(parts) > 1 else 0)
         except ValueError:
-            major = 0
+            cap = None
         name = str(info.get("device", ""))
-        if major >= 10 or "RTX 50" in name:
+        if (cap and cap[0] >= 10) or "RTX 50" in name:
             hint = tr("这张显卡需要 CUDA 12.8 版的 PyTorch，请改选后重新安装")
+        elif cap and cap < (5, 0):
+            hint = tr("这张显卡太老，现在的 PyTorch 已经用不了它，请改选 CPU 版后重新安装")
+        elif cap and cap < (7, 5):
+            hint = tr("这张显卡比较老，要用 CUDA 12.6 版的 PyTorch，请改选 CUDA 12.6 后重新安装")
         else:
             hint = tr("显卡和装的 PyTorch 版本不匹配，请换一个 CUDA 版本重新安装")
         first = err.strip().splitlines()[0] if err.strip() else err

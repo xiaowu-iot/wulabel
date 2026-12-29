@@ -157,5 +157,7 @@
   "从 {url} 下载失败：{e}": "Échec du téléchargement depuis {url} : {e}",
   "{name} 文件校验不一致": "La somme de contrôle de {name} ne correspond pas",
   "{url} 下载的文件校验不一致，已删除": "Le fichier téléchargé depuis {url} a une somme de contrôle incorrecte et a été supprimé",
-  "连不上下载服务器，{name} 下载失败（{err}）。请检查网络或代理后再试；也可以用浏览器打开 {url} 下载，再在模型里选「本地模型文件」": "Impossible de joindre le serveur de téléchargement : {name} n'a pas pu être téléchargé ({err}). Vérifiez le réseau ou le proxy puis réessayez, ou ouvrez {url} dans un navigateur pour le télécharger, puis choisissez-le via « Fichier de modèle local »"
+  "连不上下载服务器，{name} 下载失败（{err}）。请检查网络或代理后再试；也可以用浏览器打开 {url} 下载，再在模型里选「本地模型文件」": "Impossible de joindre le serveur de téléchargement : {name} n'a pas pu être téléchargé ({err}). Vérifiez le réseau ou le proxy puis réessayez, ou ouvrez {url} dans un navigateur pour le télécharger, puis choisissez-le via « Fichier de modèle local »",
+  "这张显卡比较老，要用 CUDA 12.6 版的 PyTorch，请改选 CUDA 12.6 后重新安装": "Cette carte graphique est ancienne et nécessite la version CUDA 12.6 de PyTorch. Choisissez CUDA 12.6 puis réinstallez",
+  "这张显卡太老，现在的 PyTorch 已经用不了它，请改选 CPU 版后重新安装": "Cette carte graphique est trop ancienne pour la version actuelle de PyTorch. Choisissez la version CPU puis réinstallez"
 }

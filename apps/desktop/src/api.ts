@@ -351,7 +351,7 @@ export interface EnvStatus {
   managed: boolean;
   ready: boolean;
   info: Record<string, unknown> | null;
-  gpu: { name: string; vramMb: number; driver: string; cuda: string } | null;
+  gpu: { name: string; vramMb: number; driver: string; cuda: string; cap?: string } | null;
   variant: string;
   uv: string | null;
   installing: boolean;

@@ -476,5 +476,6 @@
   "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Es posible que el runtime de Visual C++ de este equipo sea demasiado antiguo. Instala el Visual C++ Redistributable x64 más reciente ({url}), reinicia el equipo y vuelve a intentarlo",
   "检查 {module} 时进程异常退出（退出码 {code}）": "El proceso terminó de forma anómala al comprobar {module} (código de salida {code})",
   "进程退出码 {code}": "Código de salida del proceso {code}",
-  "系统 VC++ 运行库版本：{v}": "Versión del runtime de Visual C++ del sistema: {v}"
+  "系统 VC++ 运行库版本：{v}": "Versión del runtime de Visual C++ del sistema: {v}",
+  "环境里装的是显卡版 PyTorch，先卸载，再装 CPU 版": "El entorno tiene la versión GPU de PyTorch; se desinstala antes de instalar la versión CPU"
 }
