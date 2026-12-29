@@ -159,10 +159,16 @@ const driverCuda = (s: string): [number, number] => {
 
 const newer = (a: [number, number], b: [number, number]) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
 
+/** 显卡算力 "6.1" → [6, 1]；查不到返回 null */
+const capOf = (s?: string): [number, number] | null => {
+  const m = /^(\d+)\.(\d+)$/.exec(s?.trim() ?? "");
+  return m ? [Number(m[1]), Number(m[2])] : null;
+};
+
 const VARIANTS = [
   { value: "cu130", label: t("CUDA 13.0（需要较新的驱动）") },
   { value: "cu128", label: t("CUDA 12.8（RTX 50 系列等新显卡）") },
-  { value: "cu126", label: "CUDA 12.6" },
+  { value: "cu126", label: t("CUDA 12.6（GTX 10 系列、MX 系列等老显卡）") },
   { value: "cu118", label: t("CUDA 11.8（较老的显卡和驱动）") },
   { value: "cpu", label: t("CPU 版（没有 NVIDIA 显卡）") },
   { value: "mps", label: t("macOS 版（Apple 芯片用 MPS 加速）") },
@@ -309,12 +315,18 @@ export default function Settings() {
     const want = cudaOf(v);
     if (!want || !st) return Promise.resolve(true);
     let warn: string | null = null;
+    const cap = capOf(st.gpu?.cap);
     if (!st.gpu) {
       warn = t("没有检测到 NVIDIA 显卡，装显卡版也用不上，建议选 CPU 版。");
     } else if (st.gpu.cuda && newer(want, driverCuda(st.gpu.cuda))) {
       warn = t("显卡驱动只支持 CUDA {cuda}，装 {variant} 版很可能用不了显卡。建议选推荐的版本，或者先更新显卡驱动。", { cuda: st.gpu.cuda, variant: v });
     } else if (/RTX\s*50\d\d/i.test(st.gpu.name) && newer([12, 8], want)) {
       warn = t("这张显卡需要 CUDA 12.8 版的 PyTorch，请改选后重新安装");
+    } else if (cap && newer([5, 0], cap)) {
+      warn = t("这张显卡太老，现在的 PyTorch 已经用不了它，请改选 CPU 版后重新安装");
+    } else if (cap && newer([7, 5], cap) && newer(want, [12, 6])) {
+      // CUDA 12.8 起的 PyTorch 不再支持算力 7.5 以下的老显卡（GTX 10 系列、MX 系列等）
+      warn = t("这张显卡比较老，要用 CUDA 12.6 版的 PyTorch，请改选 CUDA 12.6 后重新安装");
     }
     if (!warn) return Promise.resolve(true);
     return new Promise<boolean>((resolve) =>

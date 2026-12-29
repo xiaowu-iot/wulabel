@@ -68,6 +68,8 @@ pub struct Gpu {
     pub vram_mb: u64,
     pub driver: String,
     pub cuda: String,
+    /// 显卡算力，比如 6.1、8.6；驱动太旧查不到时为空
+    pub cap: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -581,6 +583,13 @@ impl Runtime {
             c.args(["torch", "torchvision", "--index-url", pypi]);
             self.run_step(c, log)?;
         } else if variant == "cpu" {
+            // 环境里已经是显卡版时，直接装 torch 会被当成已装好跳过，要先卸掉
+            if has_cuda_torch(&py, &self.worker_dir) {
+                log(t!("环境里装的是显卡版 PyTorch，先卸载，再装 CPU 版"));
+                let mut c = command(&uv);
+                c.args(["pip", "uninstall", "--python"]).arg(&py).args(["torch", "torchvision"]);
+                self.run_step(c, log)?;
+            }
             let mut c = command(&uv);
             c.args(["pip", "install", "--python"]).arg(&py);
             c.args(["torch", "torchvision", "--index-url"]).arg(&official).args(["--extra-index-url", pypi]);
@@ -922,6 +931,22 @@ fn cuda_matches(py: &Path, variant: &str, worker_dir: &Path) -> bool {
     matches!(out, Ok(o) if !String::from_utf8_lossy(&o.stdout).trim().starts_with("cpu"))
 }
 
+/// 环境里已装的 torch 是不是显卡版；没装、导入失败都算不是
+fn has_cuda_torch(py: &Path, worker_dir: &Path) -> bool {
+    let out = command(py)
+        .args(["-c", "import torch;print(torch.version.cuda or 'cpu')"])
+        .env("PYTHONPATH", worker_dir)
+        .output();
+    match out {
+        Ok(o) if o.status.success() => {
+            let v = String::from_utf8_lossy(&o.stdout);
+            let v = v.trim();
+            !v.is_empty() && !v.starts_with("cpu")
+        }
+        _ => false,
+    }
+}
+
 fn parse_version(v: &str) -> Vec<u32> {
     v.split('.').map(|x| x.parse().unwrap_or(0)).collect()
 }
@@ -1115,7 +1140,24 @@ pub fn detect_gpu() -> Option<Gpu> {
         .and_then(|o| cuda_from_smi(&String::from_utf8_lossy(&o.stdout)))
         .or_else(|| cuda_from_driver(&driver, cfg!(windows)).map(str::to_string))
         .unwrap_or_default();
-    Some(Gpu { name: parts[0].into(), vram_mb: parts[1].parse().unwrap_or(0), driver, cuda })
+    // 算力单独查：旧驱动不认识 compute_cap 这一项，放在上面会整条查询失败
+    let cap = command("nvidia-smi")
+        .args(["--query-gpu=compute_cap", "--format=csv,noheader"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next().map(|l| l.trim().to_string()))
+        .filter(|c| c.split('.').count() == 2 && c.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())))
+        .unwrap_or_default();
+    Some(Gpu { name: parts[0].into(), vram_mb: parts[1].parse().unwrap_or(0), driver, cuda, cap })
+}
+
+/// 算力 "6.1" → (6, 1)；查不到返回 None
+fn parse_cap(cap: &str) -> Option<(u32, u32)> {
+    let mut it = cap.trim().split('.');
+    let major = it.next()?.parse().ok()?;
+    let minor = it.next().unwrap_or("0").parse().ok()?;
+    Some((major, minor))
 }
 
 /// 安装报错是不是文件被占用（Windows 的「拒绝访问 (os error 5)」，英文系统是 Access is denied）
@@ -1169,6 +1211,25 @@ pub fn torch_variant(gpu: Option<&Gpu>) -> &'static str {
     let Some(g) = gpu else { return "cpu" };
     let mut it = g.cuda.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
     let v = (it.next().unwrap_or(0), it.next().unwrap_or(0));
+    // 算力 7.5 以下的老显卡（GTX 10 系列、MX 系列、Quadro P 等）：CUDA 12.8 起的 PyTorch 不再支持，最高只能用 cu126；
+    // 5.0 以下 PyTorch 已经都不支持了，只能用 CPU
+    if let Some(cap) = parse_cap(&g.cap) {
+        if cap < (5, 0) {
+            return "cpu";
+        }
+        if cap < (7, 5) {
+            if cfg!(target_arch = "aarch64") {
+                return "cpu";
+            }
+            return if v >= (12, 6) {
+                "cu126"
+            } else if v >= (11, 8) {
+                "cu118"
+            } else {
+                "cpu"
+            };
+        }
+    }
     // ARM64 Linux 只有较新的 CUDA 版本有现成的 PyTorch，驱动太旧就用 CPU
     if cfg!(target_arch = "aarch64") {
         return if v >= (12, 8) { "cu128" } else { "cpu" };
@@ -1472,7 +1533,7 @@ mod tests {
     use super::*;
 
     fn gpu(cuda: &str) -> Gpu {
-        Gpu { name: "x".into(), vram_mb: 8000, driver: "1".into(), cuda: cuda.into() }
+        Gpu { name: "x".into(), vram_mb: 8000, driver: "1".into(), cuda: cuda.into(), cap: String::new() }
     }
 
     #[test]
@@ -1533,6 +1594,22 @@ mod tests {
         assert_eq!(torch_variant(Some(&gpu("13.0"))), "cu130");
         assert_eq!(torch_variant(Some(&gpu("12.9"))), "cu128");
         assert_eq!(torch_variant(Some(&gpu("12.6"))), "cu126");
+    }
+
+    #[test]
+    #[cfg(not(any(target_os = "macos", target_arch = "aarch64")))]
+    fn old_gpu_capped_at_cu126() {
+        let with_cap = |cuda: &str, cap: &str| Gpu { cap: cap.into(), ..gpu(cuda) };
+        // MX330（算力 6.1）配新驱动：不能推荐 cu130
+        assert_eq!(torch_variant(Some(&with_cap("13.0", "6.1"))), "cu126");
+        assert_eq!(torch_variant(Some(&with_cap("12.8", "7.0"))), "cu126");
+        assert_eq!(torch_variant(Some(&with_cap("12.2", "6.1"))), "cu118");
+        assert_eq!(torch_variant(Some(&with_cap("13.0", "3.5"))), "cpu");
+        // 算力够新照旧按驱动选
+        assert_eq!(torch_variant(Some(&with_cap("13.0", "7.5"))), "cu130");
+        assert_eq!(torch_variant(Some(&with_cap("13.0", "8.6"))), "cu130");
+        assert_eq!(parse_cap("12.0"), Some((12, 0)));
+        assert_eq!(parse_cap(""), None);
         assert_eq!(torch_variant(Some(&gpu("12.4"))), "cu118");
         assert_eq!(torch_variant(Some(&gpu("11.4"))), "cpu");
         assert_eq!(torch_variant(Some(&gpu(""))), "cpu");

@@ -476,5 +476,6 @@
   "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "The Visual C++ runtime on this computer may be too old. Please install the latest Visual C++ Redistributable x64 ({url}), restart the computer and try again",
   "检查 {module} 时进程异常退出（退出码 {code}）": "The process crashed while checking {module} (exit code {code})",
   "进程退出码 {code}": "Process exit code {code}",
-  "系统 VC++ 运行库版本：{v}": "System Visual C++ runtime version: {v}"
+  "系统 VC++ 运行库版本：{v}": "System Visual C++ runtime version: {v}",
+  "环境里装的是显卡版 PyTorch，先卸载，再装 CPU 版": "The environment has the GPU build of PyTorch; uninstalling it before installing the CPU build"
 }

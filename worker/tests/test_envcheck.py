@@ -25,7 +25,18 @@ class ExplainTest(unittest.TestCase):
     def test_old_gpu_other_hint(self):
         s = envcheck._explain(NO_KERNEL, {"cap": "3.5", "device": "Tesla K40"})
         self.assertNotIn("CUDA 12.8", s)
+        self.assertIn("CPU", s)
         self.assertIn("no kernel image", s)
+
+    def test_pascal_needs_cu126(self):
+        s = envcheck._explain(NO_KERNEL, {"cap": "6.1", "device": "NVIDIA GeForce MX330"})
+        self.assertIn("CUDA 12.6", s)
+        self.assertIn("no kernel image", s)
+
+    def test_turing_generic_hint(self):
+        s = envcheck._explain(NO_KERNEL, {"cap": "7.5", "device": "NVIDIA GeForce GTX 1660"})
+        self.assertNotIn("CUDA 12.6", s)
+        self.assertNotIn("CUDA 12.8", s)
 
     def test_other_errors_unchanged(self):
         self.assertEqual(envcheck._explain("No module named 'torch'", {}), "No module named 'torch'")

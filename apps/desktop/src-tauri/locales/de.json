@@ -476,5 +476,6 @@
   "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Die Visual-C++-Laufzeit auf diesem Computer ist möglicherweise zu alt. Bitte installieren Sie das neueste Visual C++ Redistributable x64 ({url}), starten Sie den Computer neu und versuchen Sie es erneut",
   "检查 {module} 时进程异常退出（退出码 {code}）": "Der Prozess ist beim Prüfen von {module} abgestürzt (Exitcode {code})",
   "进程退出码 {code}": "Exitcode des Prozesses {code}",
-  "系统 VC++ 运行库版本：{v}": "Version der Visual-C++-Laufzeit im System: {v}"
+  "系统 VC++ 运行库版本：{v}": "Version der Visual-C++-Laufzeit im System: {v}",
+  "环境里装的是显卡版 PyTorch，先卸载，再装 CPU 版": "In der Umgebung ist die GPU-Version von PyTorch installiert; sie wird vor der CPU-Version deinstalliert"
 }

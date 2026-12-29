@@ -476,5 +476,6 @@
   "可能是电脑上的 VC++ 运行库太旧，请安装最新的 VC++ 运行库 x64（{url}）后重启电脑再试": "Có thể bộ thư viện Visual C++ trên máy đã quá cũ. Hãy cài Visual C++ Redistributable x64 mới nhất ({url}), khởi động lại máy rồi thử lại",
   "检查 {module} 时进程异常退出（退出码 {code}）": "Tiến trình bị dừng bất thường khi kiểm tra {module} (mã thoát {code})",
   "进程退出码 {code}": "Mã thoát của tiến trình {code}",
-  "系统 VC++ 运行库版本：{v}": "Phiên bản Visual C++ runtime của hệ thống: {v}"
+  "系统 VC++ 运行库版本：{v}": "Phiên bản Visual C++ runtime của hệ thống: {v}",
+  "环境里装的是显卡版 PyTorch，先卸载，再装 CPU 版": "Môi trường đang có bản PyTorch dùng GPU; gỡ bản này trước rồi cài bản CPU"
 }
