@@ -10,7 +10,9 @@ SGD（BN 和偏置不做权重衰减）、预热后余弦下降、多尺度训�
 
 from __future__ import annotations
 
+import hashlib
 import math
+import os
 import random
 from pathlib import Path
 
@@ -18,15 +20,22 @@ import torch
 import torch.nn.functional as F
 import torchvision
 
-from .download import patch_torch_hub
+from .download import fetch
 from .i18n import tr
 from .protocol import log, warn
 from .yolox import YOLOPAFPN, YOLOX, YOLOXHead, ModelEMA
 
-# 预训练权重：官方 GitHub release 0.1.1rc0（Apache-2.0，COCO 训练）。官网镜像已停用，只从 GitHub 下
-WEIGHT_URLS = (
-    "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/{}",
-)
+# 预训练权重：官方 GitHub release 0.1.1rc0（Apache-2.0，COCO 训练）。
+# 连不上 GitHub 时从 Hugging Face 下（kadirnar 上传的同一批文件，第三方，所以按官方文件的 SHA-256 核对）
+GITHUB_URL = "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/{name}"
+MIRROR_URL = "{hf}/kadirnar/{stem}-v0.1.1/resolve/main/{name}"
+WEIGHT_SHA256 = {
+    "yolox_nano.pth": "cd28f55fbbc1829f99d9ac9b38a16d259a22889739c8728ea877610201feff7b",
+    "yolox_tiny.pth": "9de513de589ac98bb92d3bca53b5af7b9acfa9b0bacb831f7999d0f7afaee8f0",
+    "yolox_s.pth": "f55ded7181e1b0c13285c56e7790b8f0e8f8db590fe4edb37f0b7f345c913a30",
+    "yolox_m.pth": "60076992b32da82951c90cfa7bd6ab70eba9eda243e08b940a396f60ac2d19b6",
+    "yolox_l.pth": "1e6b7fa6240375370b2a8a8eab9066b3cdd43fd1d0bfa8d2027fd3a51def2917",
+}
 
 # 和官方 exps/default 下的配置一致
 SPECS = {
@@ -67,40 +76,91 @@ def build_net(key: str, num_classes: int) -> YOLOX:
     return net
 
 
-def _load_weights(url: str, name: str):
-    patch_torch_hub()  # 下载显示进度、断了接着下
-    return torch.hub.load_state_dict_from_url(url, map_location="cpu", progress=False, check_hash=False, file_name=name, weights_only=False)
+def weight_urls(name: str) -> list[str]:
+    """下载地址：先 GitHub 再 Hugging Face；设置里选了国内镜像时（HF_ENDPOINT 是镜像站）先走镜像"""
+    hf = (os.environ.get("HF_ENDPOINT") or "https://huggingface.co").rstrip("/")
+    gh = GITHUB_URL.format(name=name)
+    mirror = MIRROR_URL.format(hf=hf, stem=Path(name).stem, name=name)
+    return [mirror, gh] if os.environ.get("HF_ENDPOINT") else [gh, mirror]
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for blk in iter(lambda: f.read(1 << 20), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def _download(url: str, dest: Path, name: str) -> None:
+    """下载到 dest（显示进度、断了接着下），核对 SHA-256，不一致删掉"""
+    fetch(url, dest, name)
+    want = WEIGHT_SHA256.get(name)
+    if want and _sha256(dest) != want:
+        dest.unlink(missing_ok=True)
+        raise RuntimeError(tr("{name} 文件校验不一致", name=name))
+
+
+def _read(path: Path):
+    return torch.load(path, map_location="cpu", weights_only=False)
+
+
+def _short(e: Exception) -> str:
+    return str(e) or type(e).__name__
 
 
 def load_pretrained(net: YOLOX, key: str, warn_missing: bool = True) -> bool:
     """加载 COCO 预训练权重；类别数不同的分类输出层跳过（重新学）。warn_missing：都失败时在界面上醒目提示"""
     name = SPECS[key]["file"]
-    # 下载过的文件放在这里，已存在就不再下载。上次没下完整（断网、被代理截断）的文件会一直读不出来，得删掉重下
+    # 下载过的文件放在这里，已存在就不再下载（手动下载的也放这里）。没下完整的文件读不出来，删掉重下
     cached = Path(torch.hub.get_dir()) / "checkpoints" / name
-    for url in WEIGHT_URLS:
+    ck = None
+    if cached.exists():
         try:
+            ck = _read(cached)
+        except Exception:
+            log(tr("本地的预训练权重文件损坏（{path}），删掉重新下载", path=cached))
+            cached.unlink(missing_ok=True)
+    urls = weight_urls(name)
+    errors: list[str] = []
+    if ck is None:
+        for url in urls:
             try:
-                ck = _load_weights(url.format(name), name)
-            except Exception:
-                if not cached.exists():
-                    raise
-                log(tr("本地的预训练权重文件损坏（{path}），删掉重新下载", path=cached))
+                _download(url, cached, name)
+                ck = _read(cached)
+                break
+            except Exception as e:  # 多半是网络问题，换下一个地址
                 cached.unlink(missing_ok=True)
-                ck = _load_weights(url.format(name), name)
+                errors.append(_short(e))
+                log(tr("下载预训练权重失败（{url}）：{e}", url=url, e=_short(e)))
+    if ck is not None:
+        try:
             state = ck.get("model", ck)
             own = net.state_dict()
             keep = {k: v for k, v in state.items() if k in own and own[k].shape == v.shape}
             net.load_state_dict(keep, strict=False)
             log(tr("已加载 COCO 预训练权重（{name}，沿用 {keep}/{own} 组参数）", name=name, keep=len(keep), own=len(own)))
             return True
-        except Exception as e:  # 多半是网络问题，换下一个地址
-            cached.unlink(missing_ok=True)
-            log(tr("下载预训练权重失败（{url}）：{e}", url=url.format(name), e=e))
+        except Exception as e:
+            errors.append(_short(e))
+            log(tr("预训练权重文件读不出来（{path}）：{e}", path=cached, e=_short(e)))
     msg = tr("没有可用的预训练权重，从头训练，效果会差很多")
+    detail = None
+    if errors:
+        detail = tr(
+            "{name} 下载失败，多半是网络问题（{err}）。可以用浏览器打开 {url}（或 {url2}）下载，文件名不变，放到 {dir} 文件夹里，再重新训练",
+            name=name,
+            err=errors[-1],
+            url=urls[0],
+            url2=urls[1],
+            dir=cached.parent,
+        )
     if warn_missing:
-        warn("no_pretrained", msg)
+        warn("no_pretrained", msg, detail)
     else:
         log(msg)
+        if detail:
+            log(detail)
     return False
 
 

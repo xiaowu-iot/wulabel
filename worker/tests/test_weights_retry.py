@@ -1,9 +1,12 @@
-"""YOLOX 预训练权重：本地缓存的文件损坏时删掉重下，不会两个地址都读同一个坏文件。
+"""YOLOX 预训练权重：缓存损坏时重下、GitHub 连不上换 Hugging Face、核对 SHA-256、都失败时给出手动下载办法。
 
-不联网：用假的下载函数代替 torch.hub。
+不联网：用假的下载函数代替真正的下载。
 运行：python -m unittest discover -s worker/tests
 """
 
+import hashlib
+import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,53 +16,106 @@ import torch
 
 from xlabel_worker import yolox_det
 
+NAME = "yolox_nano.pth"
 
-class WeightsRetryTest(unittest.TestCase):
+
+class WeightsTest(unittest.TestCase):
+    def setUp(self):
+        self.net = yolox_det.build_net("yolox_nano", 2)
+        buf = io.BytesIO()
+        torch.save({"model": self.net.state_dict()}, buf)
+        self.good = buf.getvalue()
+        self.sha = mock.patch.dict(yolox_det.WEIGHT_SHA256, {NAME: hashlib.sha256(self.good).hexdigest()})
+        self.sha.start()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old_dir = torch.hub.get_dir()
+        torch.hub.set_dir(self.tmp.name)
+        self.cached = Path(self.tmp.name) / "checkpoints" / NAME
+        self.env = mock.patch.dict(os.environ)
+        self.env.start()
+        os.environ.pop("HF_ENDPOINT", None)
+        self.calls: list[str] = []
+
+    def tearDown(self):
+        self.env.stop()
+        torch.hub.set_dir(self.old_dir)
+        self.tmp.cleanup()
+        self.sha.stop()
+
+    def fetch_with(self, *results):
+        """依次返回：bytes 写进文件；异常就抛出"""
+        results = list(results)
+
+        def fake(url, dest, name=None):
+            self.calls.append(url)
+            r = results.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            Path(dest).parent.mkdir(parents=True, exist_ok=True)
+            Path(dest).write_bytes(r)
+            return Path(dest)
+
+        return fake
+
+    def load(self, fake):
+        with mock.patch.object(yolox_det, "fetch", fake), mock.patch.object(yolox_det, "log"), mock.patch.object(
+            yolox_det, "warn"
+        ) as w:
+            ok = yolox_det.load_pretrained(self.net, "yolox_nano")
+        return ok, w
+
+    def test_cached_file_used(self):
+        self.cached.parent.mkdir(parents=True)
+        self.cached.write_bytes(self.good)
+        ok, _ = self.load(self.fetch_with())
+        self.assertTrue(ok)
+        self.assertEqual(self.calls, [])
+
     def test_corrupt_cache_is_redownloaded(self):
-        net = yolox_det.build_net("yolox_nano", 2)
-        good = {"model": net.state_dict()}
-        old_dir = torch.hub.get_dir()
-        with tempfile.TemporaryDirectory() as tmp:
-            torch.hub.set_dir(tmp)
-            try:
-                cached = Path(tmp) / "checkpoints" / "yolox_nano.pth"
-                cached.parent.mkdir(parents=True)
-                cached.write_bytes(b"half a file")
-                calls = []
+        self.cached.parent.mkdir(parents=True)
+        self.cached.write_bytes(b"half a file")
+        ok, _ = self.load(self.fetch_with(self.good))
+        self.assertTrue(ok)
+        self.assertEqual(len(self.calls), 1)
+        self.assertIn("github.com", self.calls[0])
+        self.assertEqual(self.cached.read_bytes(), self.good)
 
-                def fake(url, name):
-                    calls.append(url)
-                    # 缓存文件还在就读缓存（和 torch.hub 一样），坏文件读不出来
-                    if cached.exists():
-                        raise RuntimeError("PytorchStreamReader failed reading zip archive")
-                    return good
+    def test_github_down_uses_mirror(self):
+        ok, _ = self.load(self.fetch_with(OSError("network unreachable"), self.good))
+        self.assertTrue(ok)
+        self.assertIn("github.com", self.calls[0])
+        self.assertEqual(self.calls[1], "https://huggingface.co/kadirnar/yolox_nano-v0.1.1/resolve/main/yolox_nano.pth")
 
-                with mock.patch.object(yolox_det, "_load_weights", fake), mock.patch.object(yolox_det, "log"):
-                    self.assertTrue(yolox_det.load_pretrained(net, "yolox_nano"))
-                # 第一个地址删掉坏文件后重试一次就成功，不用换地址
-                self.assertEqual(len(calls), 2)
-                self.assertTrue(all(u == calls[0] for u in calls))
-                self.assertFalse(cached.exists())
-            finally:
-                torch.hub.set_dir(old_dir)
+    def test_hf_endpoint_mirror_first(self):
+        os.environ["HF_ENDPOINT"] = "https://hf-mirror.com/"
+        ok, _ = self.load(self.fetch_with(self.good))
+        self.assertTrue(ok)
+        self.assertEqual(self.calls, ["https://hf-mirror.com/kadirnar/yolox_nano-v0.1.1/resolve/main/yolox_nano.pth"])
 
-    def test_network_failure_tries_next_url(self):
-        net = yolox_det.build_net("yolox_nano", 2)
-        calls = []
+    def test_hash_mismatch_tries_next(self):
+        ok, _ = self.load(self.fetch_with(b"not the real weights", self.good))
+        self.assertTrue(ok)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(self.cached.read_bytes(), self.good)
 
-        def fake(url, name):
-            calls.append(url)
-            raise OSError("network unreachable")
+    def test_all_fail_gives_manual_download(self):
+        ok, w = self.load(self.fetch_with(OSError("network unreachable"), OSError("network unreachable")))
+        self.assertFalse(ok)
+        self.assertEqual(len(self.calls), 2)
+        self.assertFalse(self.cached.exists())
+        w.assert_called_once()
+        code, _msg, detail = w.call_args[0]
+        self.assertEqual(code, "no_pretrained")
+        self.assertIn(self.calls[0], detail)
+        self.assertIn(self.calls[1], detail)
+        self.assertIn(str(self.cached.parent), detail)
 
-        with tempfile.TemporaryDirectory() as tmp:
-            old_dir = torch.hub.get_dir()
-            torch.hub.set_dir(tmp)
-            try:
-                with mock.patch.object(yolox_det, "_load_weights", fake), mock.patch.object(yolox_det, "log"):
-                    self.assertFalse(yolox_det.load_pretrained(net, "yolox_nano"))
-            finally:
-                torch.hub.set_dir(old_dir)
-        self.assertEqual(len(calls), len(yolox_det.WEIGHT_URLS))
+    def test_official_hashes_complete(self):
+        self.sha.stop()
+        try:
+            self.assertEqual(set(yolox_det.WEIGHT_SHA256), {s["file"] for s in yolox_det.SPECS.values()})
+        finally:
+            self.sha.start()
 
 
 if __name__ == "__main__":

@@ -1984,5 +1984,6 @@
   "这张显卡太老，现在的 PyTorch 已经用不了它，请改选 CPU 版后重新安装": "This graphics card is too old for current PyTorch. Switch to the CPU build and reinstall",
   "CUDA 12.6（GTX 10 系列、MX 系列等老显卡）": "CUDA 12.6 (older cards such as GTX 10 series and MX series)",
   "修复 GTX 10 系列、MX330 等老显卡装好训练环境后报显卡和 PyTorch 版本不匹配：现在按显卡新旧推荐 CUDA 12.6 版，手动选了更新的版本会先提醒。": "Fixed older graphics cards such as the GTX 10 series and MX330 reporting a mismatch between the card and PyTorch after setting up the training environment: the CUDA 12.6 build is now recommended based on the card's age, and you are warned before installing a newer build manually.",
-  "修复从显卡版改装 CPU 版时没有真正换掉，装完仍然报同样的错。": "Fixed switching from the GPU build to the CPU build not actually replacing it, so the same error appeared after installing."
+  "修复从显卡版改装 CPU 版时没有真正换掉，装完仍然报同样的错。": "Fixed switching from the GPU build to the CPU build not actually replacing it, so the same error appeared after installing.",
+  "修复连不上 GitHub 时 YOLOX 训练下不到预训练权重、只能从头训练：现在会自动改从 Hugging Face 下载同样的官方权重（下完核对文件），设置里选了国内镜像时先走国内。实在下不了会在训练页写明手动下载地址和要放的文件夹。": "Fixed YOLOX training falling back to training from scratch when GitHub is unreachable: the same official pretrained weights are now downloaded from Hugging Face instead (the file is verified after download), and if you chose a China mirror in Settings it is tried first. If the download still fails, the Train page shows a manual download link and the folder to put the file in."
 }
