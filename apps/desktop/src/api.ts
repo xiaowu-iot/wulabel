@@ -619,7 +619,8 @@ export interface RunDetail {
   /** 日志开头几行（设备、数据量、预训练权重） */
   logHead: string[];
   /** 训练时的醒目提示。code：no_pretrained 没加载到预训练权重，zero_metric 主指标一直是 0 */
-  warnings: { code: string; msg: string }[];
+  /** detail：具体怎么办（如手动下载地址），有就代替通用的说明 */
+  warnings: { code: string; msg: string; detail?: string }[];
   error: string | null;
 }
 

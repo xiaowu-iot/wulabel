@@ -48,7 +48,7 @@ class NoPretrainedWarnTest(unittest.TestCase):
     def test_yolox_warns(self):
         net = yolox_det.build_net("yolox_nano", 2)
 
-        def fake(url, name):
+        def fake(url, dest, name=None):
             raise OSError("network unreachable")
 
         # 失败时会删缓存文件，换到临时目录，别动真的缓存
@@ -56,7 +56,7 @@ class NoPretrainedWarnTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             torch.hub.set_dir(tmp)
             try:
-                with mock.patch.object(yolox_det, "_load_weights", fake), mock.patch.object(
+                with mock.patch.object(yolox_det, "fetch", fake), mock.patch.object(
                     yolox_det, "log"
                 ), mock.patch.object(yolox_det, "warn") as w:
                     self.assertFalse(yolox_det.load_pretrained(net, "yolox_nano"))

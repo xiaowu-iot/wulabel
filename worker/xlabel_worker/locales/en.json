@@ -159,5 +159,7 @@
   "{url} 下载的文件校验不一致，已删除": "The file downloaded from {url} failed the checksum check and was deleted",
   "连不上下载服务器，{name} 下载失败（{err}）。请检查网络或代理后再试；也可以用浏览器打开 {url} 下载，再在模型里选「本地模型文件」": "Can't reach the download server, so {name} could not be downloaded ({err}). Check your network or proxy and try again, or open {url} in a browser to download it, then pick it under \"Local model file\"",
   "这张显卡比较老，要用 CUDA 12.6 版的 PyTorch，请改选 CUDA 12.6 后重新安装": "This graphics card is older and needs the CUDA 12.6 build of PyTorch. Switch to CUDA 12.6 and reinstall",
-  "这张显卡太老，现在的 PyTorch 已经用不了它，请改选 CPU 版后重新安装": "This graphics card is too old for current PyTorch. Switch to the CPU build and reinstall"
+  "这张显卡太老，现在的 PyTorch 已经用不了它，请改选 CPU 版后重新安装": "This graphics card is too old for current PyTorch. Switch to the CPU build and reinstall",
+  "预训练权重文件读不出来（{path}）：{e}": "Could not read the pretrained weights file ({path}): {e}",
+  "{name} 下载失败，多半是网络问题（{err}）。可以用浏览器打开 {url}（或 {url2}）下载，文件名不变，放到 {dir} 文件夹里，再重新训练": "Failed to download {name}, most likely a network problem ({err}). You can open {url} (or {url2}) in a browser to download it, keep the file name, put it in the {dir} folder, then train again"
 }

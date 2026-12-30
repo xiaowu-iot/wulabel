@@ -24,11 +24,16 @@ def log(msg: str) -> None:
     emit("log", msg=msg)
 
 
-def warn(code: str, msg: str) -> None:
+def warn(code: str, msg: str, detail: str | None = None) -> None:
     """要醒目提示的问题：同时写进日志，界面显示成黄色提示条（桌面端记进训练记录，刷新后还在）。
-    code 区分是哪种：no_pretrained 没加载到预训练权重，zero_metric 主指标一直是 0"""
+    code 区分是哪种：no_pretrained 没加载到预训练权重，zero_metric 主指标一直是 0。
+    detail：具体怎么办（如手动下载地址），界面显示在提示条里，代替通用的说明"""
     log(msg)
-    emit("warn", code=code, msg=msg)
+    if detail:
+        log(detail)
+        emit("warn", code=code, msg=msg, detail=detail)
+    else:
+        emit("warn", code=code, msg=msg)
 
 
 def strip_ansi(s: str) -> str:

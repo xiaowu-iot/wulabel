@@ -3,6 +3,12 @@ import { t } from "./i18n";
 /** 各版本更新内容，更新后第一次打开软件时显示（新版本在前）。发版时在最前面加一条。 */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: "0.6.25",
+    items: [
+      t("修复连不上 GitHub 时 YOLOX 训练下不到预训练权重、只能从头训练：现在会自动改从 Hugging Face 下载同样的官方权重（下完核对文件），设置里选了国内镜像时先走国内。实在下不了会在训练页写明手动下载地址和要放的文件夹。"),
+    ],
+  },
+  {
     version: "0.6.24",
     items: [
       t("修复 GTX 10 系列、MX330 等老显卡装好训练环境后报显卡和 PyTorch 版本不匹配：现在按显卡新旧推荐 CUDA 12.6 版，手动选了更新的版本会先提醒。"),

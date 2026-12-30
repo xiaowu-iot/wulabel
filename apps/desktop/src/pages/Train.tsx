@@ -1029,11 +1029,13 @@ export default function Train({ project }: { project: ProjectInfo }) {
                         : w.msg
                   }
                   description={
-                    w.code === "no_pretrained"
-                      ? t("多半是网络问题（要能访问 github.com 或 download.pytorch.org）。检查网络或代理后重新训练；下载成功一次就会缓存，以后不用再下。")
-                      : w.code === "zero_metric"
-                        ? t("常见原因：图太少或训练步数太少（多标一些图、加大训练轮数）；标注或类别有问题（去体检看看）；没加载到预训练权重（看下面日志的关键信息）。")
-                        : undefined
+                    w.detail
+                      ? w.detail
+                      : w.code === "no_pretrained"
+                        ? t("多半是网络问题（要能访问 github.com 或 download.pytorch.org）。检查网络或代理后重新训练；下载成功一次就会缓存，以后不用再下。")
+                        : w.code === "zero_metric"
+                          ? t("常见原因：图太少或训练步数太少（多标一些图、加大训练轮数）；标注或类别有问题（去体检看看）；没加载到预训练权重（看下面日志的关键信息）。")
+                          : undefined
                   }
                   action={
                     w.code === "zero_metric" ? (

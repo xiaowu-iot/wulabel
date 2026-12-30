@@ -159,5 +159,7 @@
   "{url} 下载的文件校验不一致，已删除": "Tệp tải từ {url} có mã kiểm tra không khớp, đã xóa",
   "连不上下载服务器，{name} 下载失败（{err}）。请检查网络或代理后再试；也可以用浏览器打开 {url} 下载，再在模型里选「本地模型文件」": "Không kết nối được máy chủ tải xuống nên không tải được {name} ({err}). Hãy kiểm tra mạng hoặc proxy rồi thử lại, hoặc mở {url} bằng trình duyệt để tải về, rồi chọn qua \"Tệp mô hình trên máy\"",
   "这张显卡比较老，要用 CUDA 12.6 版的 PyTorch，请改选 CUDA 12.6 后重新安装": "Card đồ họa này đã cũ, cần bản PyTorch CUDA 12.6. Hãy chọn CUDA 12.6 rồi cài lại",
-  "这张显卡太老，现在的 PyTorch 已经用不了它，请改选 CPU 版后重新安装": "Card đồ họa này quá cũ, PyTorch hiện tại không dùng được. Hãy chọn bản CPU rồi cài lại"
+  "这张显卡太老，现在的 PyTorch 已经用不了它，请改选 CPU 版后重新安装": "Card đồ họa này quá cũ, PyTorch hiện tại không dùng được. Hãy chọn bản CPU rồi cài lại",
+  "预训练权重文件读不出来（{path}）：{e}": "Không đọc được tệp trọng số huấn luyện trước ({path}): {e}",
+  "{name} 下载失败，多半是网络问题（{err}）。可以用浏览器打开 {url}（或 {url2}）下载，文件名不变，放到 {dir} 文件夹里，再重新训练": "Tải {name} thất bại, nhiều khả năng do lỗi mạng ({err}). Bạn có thể mở {url} (hoặc {url2}) trong trình duyệt để tải, giữ nguyên tên tệp, đặt vào thư mục {dir}, rồi huấn luyện lại"
 }
